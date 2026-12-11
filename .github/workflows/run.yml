@@ -1,0 +1,78 @@
+name: run
+
+# Boot the cached Solaris 10 image (with pkgsrc) and run a script from
+# this repository as root, once per element of "args".
+
+on:
+  workflow_dispatch:
+    inputs:
+      script:
+        description: "script in this repository to run in the guest"
+        default: guest/openssl-test.sh
+      args:
+        description: "JSON list; one job per element, passed as $1"
+        default: '["a","b","c"]'
+      fetch:
+        description: "URL the host downloads into the guest's /var/tmp (optional)"
+        default: https://github.com/openssl/openssl/releases/download/openssl-4.1.1/openssl-4.1.1.tar.gz
+      minutes:
+        description: "job time limit"
+        default: "180"
+      layer:
+        description: "cache key of the disk layer to boot"
+        default: sol10-pkgsrc-u11-v1
+  workflow_call:
+    inputs:
+      script: {type: string, required: true}
+      args: {type: string, default: '[""]'}
+      fetch: {type: string, default: ""}
+      minutes: {type: string, default: "180"}
+      layer: {type: string, default: sol10-pkgsrc-u11-v1}
+
+concurrency:
+  group: run-${{ github.ref }}-${{ inputs.script }}
+  cancel-in-progress: true
+
+env:
+  BASE_KEY: sol10-base-u11-v1
+
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ fromJSON(inputs.minutes) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        arg: ${{ fromJSON(inputs.args) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore base image
+        uses: actions/cache/restore@v4
+        with:
+          # The paths must match the save in build-image exactly.
+          path: |
+            vm/base.qcow2
+            vm/id_rsa
+            vm/id_rsa.pub
+          key: ${{ env.BASE_KEY }}
+          fail-on-cache-miss: true
+      - name: Restore pkgsrc layer
+        uses: actions/cache/restore@v4
+        with:
+          path: vm/disk.qcow2
+          key: ${{ inputs.layer }}
+          fail-on-cache-miss: true
+      - name: Install qemu
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get -qq install -y --no-install-recommends qemu-system-x86 qemu-utils >/dev/null
+          sudo chmod 666 /dev/kvm
+      - name: Run ${{ inputs.script }} ${{ matrix.arg }}
+        env:
+          SCRIPT: ${{ inputs.script }}
+          ARG: ${{ matrix.arg }}
+          FETCH: ${{ inputs.fetch }}
+        run: sh ci/run-in-guest.sh
+      - name: Console log
+        if: always()
+        run: tail -60 console.log || true
