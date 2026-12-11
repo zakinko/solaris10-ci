@@ -3,6 +3,7 @@ name: build-image
 # Create the caches the run workflow boots from, one layer per job:
 #   media   the DVD archive, downloaded from the SOL10_MEDIA_URL secret
 #   base    Solaris 10 installed by JumpStart (vm/base.qcow2)
+#   pkgsrc  pkgsrc bootstrapped on top, as a qcow2 overlay on base
 # With stage "all" a layer is built only when its cache is missing.
 # Naming a layer rebuilds it, and the layers above it.
 
@@ -10,10 +11,10 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: "all (fill in missing), or force media / base"
+        description: "all (fill in missing), or force media / base / pkgsrc"
         default: all
         type: choice
-        options: [all, media, base]
+        options: [all, media, base, pkgsrc]
 
 concurrency:
   group: build-image
@@ -26,6 +27,7 @@ permissions:
 env:
   MEDIA_KEY: sol10-media-u11-v1
   BASE_KEY: sol10-base-u11-v1
+  PKGSRC_KEY: sol10-pkgsrc-u11-v1
   GH_TOKEN: ${{ github.token }}
   GH_REPO: ${{ github.repository }}
 
@@ -120,3 +122,74 @@ jobs:
             vm/id_rsa
             vm/id_rsa.pub
           key: ${{ env.BASE_KEY }}
+
+  pkgsrc:
+    needs: base
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: Look up pkgsrc layer
+        id: layer
+        uses: actions/cache/restore@v4
+        with:
+          path: vm/disk.qcow2
+          key: ${{ env.PKGSRC_KEY }}
+          lookup-only: true
+      - name: Decide
+        id: want
+        run: |
+          case "${{ inputs.stage }}:${{ needs.base.outputs.built }}:${{ steps.layer.outputs.cache-hit }}" in
+          pkgsrc:*|*:true:*|all:*:false|all:*:) echo build=true >> "$GITHUB_OUTPUT" ;;
+          *) echo build=false >> "$GITHUB_OUTPUT" ;;
+          esac
+      - name: Restore base image
+        if: steps.want.outputs.build == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            vm/base.qcow2
+            vm/id_rsa
+            vm/id_rsa.pub
+          key: ${{ env.BASE_KEY }}
+          fail-on-cache-miss: true
+      - name: Resume unfinished pkgsrc layer
+        if: steps.want.outputs.build == 'true' && inputs.stage != 'base'
+        uses: actions/cache/restore@v4
+        with:
+          path: vm/disk.qcow2
+          key: sol10-pkgsrc-wip-${{ github.run_id }}
+          # An unfinished layer, else the finished one, is built on;
+          # delete the caches to start again from the base.
+          restore-keys: |
+            sol10-pkgsrc-wip-
+            sol10-pkgsrc-u11-
+      - name: Install qemu
+        if: steps.want.outputs.build == 'true'
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get -qq install -y --no-install-recommends qemu-system-x86 qemu-utils >/dev/null
+          sudo chmod 666 /dev/kvm
+      - name: Bootstrap pkgsrc
+        id: build
+        if: steps.want.outputs.build == 'true'
+        run: |
+          sh ci/build-pkgsrc-layer.sh
+          gh cache delete "$PKGSRC_KEY" 2>/dev/null || true
+      - name: Console log
+        if: always() && steps.want.outputs.build == 'true'
+        run: tr -d '\r' < console.log | tail -60 || true
+      # A failed build keeps what it got through, so the next run of
+      # build-image carries on from there instead of from the base.
+      - name: Save unfinished pkgsrc layer
+        if: failure() && steps.build.outcome == 'failure'
+        uses: actions/cache/save@v4
+        with:
+          path: vm/disk.qcow2
+          key: sol10-pkgsrc-wip-${{ github.run_id }}
+      - name: Save pkgsrc layer
+        if: steps.build.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: vm/disk.qcow2
+          key: ${{ env.PKGSRC_KEY }}
