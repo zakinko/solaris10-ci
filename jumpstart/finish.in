@@ -1,0 +1,29 @@
+#!/bin/sh
+# JumpStart finish script; the new system is mounted on /a.
+
+# Root logs in over ssh with the key the image build generated.
+mkdir -p /a/.ssh
+chmod 700 /a/.ssh
+cat > /a/.ssh/authorized_keys <<'KEY'
+@PUBKEY@
+KEY
+chmod 600 /a/.ssh/authorized_keys
+sed -e 's/^PermitRootLogin.*/PermitRootLogin yes/' \
+	/a/etc/ssh/sshd_config > /a/etc/ssh/sshd_config.new &&
+	mv /a/etc/ssh/sshd_config.new /a/etc/ssh/sshd_config
+
+# Kernel and GRUB talk to the first serial port, which CI logs.
+echo "setprop console 'ttya'" >> /a/boot/solaris/bootenv.rc
+if [ -f /a/boot/grub/menu.lst ]; then
+	{
+		echo 'serial --unit=0 --speed=9600'
+		echo 'terminal serial'
+		sed -e 's/^timeout.*/timeout 3/' /a/boot/grub/menu.lst
+	} > /a/boot/grub/menu.lst.new &&
+		mv /a/boot/grub/menu.lst.new /a/boot/grub/menu.lst
+fi
+
+# Do not ask for the NFSv4 domain on first boot.
+touch /a/etc/.NFS4inst_state.domain
+
+echo "finish script done"

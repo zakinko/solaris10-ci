@@ -1,0 +1,11 @@
+system_locale=C
+terminal=vt100
+keyboard=US-English
+timezone=UTC
+timeserver=localhost
+name_service=NONE
+network_interface=PRIMARY {dhcp protocol_ipv6=no}
+nfs4_domain=dynamic
+security_policy=NONE
+auto_reg=disable
+root_password=QzMTisRMr/WKg

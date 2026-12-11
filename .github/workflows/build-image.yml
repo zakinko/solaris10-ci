@@ -2,17 +2,18 @@ name: build-image
 
 # Create the caches the run workflow boots from, one layer per job:
 #   media   the DVD archive, downloaded from the SOL10_MEDIA_URL secret
+#   base    Solaris 10 installed by JumpStart (vm/base.qcow2)
 # With stage "all" a layer is built only when its cache is missing.
-# Naming a layer rebuilds it.
+# Naming a layer rebuilds it, and the layers above it.
 
 on:
   workflow_dispatch:
     inputs:
       stage:
-        description: "all (fill in missing), or force media"
+        description: "all (fill in missing), or force media / base"
         default: all
         type: choice
-        options: [all, media]
+        options: [all, media, base]
 
 concurrency:
   group: build-image
@@ -24,6 +25,7 @@ permissions:
 
 env:
   MEDIA_KEY: sol10-media-u11-v1
+  BASE_KEY: sol10-base-u11-v1
   GH_TOKEN: ${{ github.token }}
   GH_REPO: ${{ github.repository }}
 
@@ -54,3 +56,67 @@ jobs:
         with:
           path: media
           key: ${{ env.MEDIA_KEY }}
+
+  base:
+    needs: media
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    outputs:
+      built: ${{ steps.build.outcome == 'success' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Look up base image
+        id: base
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            vm/base.qcow2
+            vm/id_rsa
+            vm/id_rsa.pub
+          key: ${{ env.BASE_KEY }}
+          lookup-only: true
+      - name: Decide
+        id: want
+        run: |
+          case "${{ inputs.stage }}:${{ steps.base.outputs.cache-hit }}" in
+          media:*|base:*|all:false|all:) echo build=true >> "$GITHUB_OUTPUT" ;;
+          *) echo build=false >> "$GITHUB_OUTPUT" ;;
+          esac
+      - name: Restore media
+        if: steps.want.outputs.build == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: media
+          key: ${{ env.MEDIA_KEY }}
+          fail-on-cache-miss: true
+      - name: Install tools
+        if: steps.want.outputs.build == 'true'
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get -qq install -y --no-install-recommends qemu-system-x86 qemu-utils \
+            xorriso p7zip-full dosfstools mtools >/dev/null
+          sudo chmod 666 /dev/kvm
+      - name: Install Solaris
+        id: build
+        if: steps.want.outputs.build == 'true'
+        run: |
+          mkdir -p work
+          sh ci/extract-iso.sh media work
+          rm -rf media
+          sh ci/install.sh
+          rm -rf work
+          gh cache delete "$BASE_KEY" 2>/dev/null || true
+      - name: Logs
+        if: always() && steps.want.outputs.build == 'true'
+        run: |
+          tr -d '\r' < install.log | tail -150 || true
+          tr -d '\r' < console.log | tail -80 || true
+      - name: Save base image
+        if: steps.build.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            vm/base.qcow2
+            vm/id_rsa
+            vm/id_rsa.pub
+          key: ${{ env.BASE_KEY }}
