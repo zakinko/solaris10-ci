@@ -1,0 +1,56 @@
+name: build-image
+
+# Create the caches the run workflow boots from, one layer per job:
+#   media   the DVD archive, downloaded from the SOL10_MEDIA_URL secret
+# With stage "all" a layer is built only when its cache is missing.
+# Naming a layer rebuilds it.
+
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: "all (fill in missing), or force media"
+        default: all
+        type: choice
+        options: [all, media]
+
+concurrency:
+  group: build-image
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: write
+
+env:
+  MEDIA_KEY: sol10-media-u11-v1
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  media:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Look up media
+        id: media
+        uses: actions/cache/restore@v4
+        with:
+          path: media
+          key: ${{ env.MEDIA_KEY }}
+          lookup-only: ${{ inputs.stage != 'media' }}
+      - name: Download media
+        if: steps.media.outputs.cache-hit != 'true' || inputs.stage == 'media'
+        env:
+          SOL10_MEDIA_URL: ${{ secrets.SOL10_MEDIA_URL }}
+        run: |
+          rm -rf media
+          sh ci/fetch-media.sh media
+          gh cache delete "$MEDIA_KEY" 2>/dev/null || true
+      - name: Save media
+        if: steps.media.outputs.cache-hit != 'true' || inputs.stage == 'media'
+        uses: actions/cache/save@v4
+        with:
+          path: media
+          key: ${{ env.MEDIA_KEY }}
