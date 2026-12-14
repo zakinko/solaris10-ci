@@ -2,7 +2,7 @@
 # Install Solaris 9 into vm9/disk.qcow2 from CD 1 by JumpStart.  The
 # Configuration Assistant and the installer talk to the VGA console,
 # which drive.py reads from video memory and types into.
-set -eu
+set -u
 mkdir -p vm9 work
 [ -f vm9/id_rsa ] || ssh-keygen -q -t rsa -b 2048 -N '' -f vm9/id_rsa
 js=work/js; rm -rf $js; mkdir -p $js
@@ -21,5 +21,21 @@ python3 ci/sol9/drive.py ci/sol9/install.scen out/install.log -- \
 	-drive file=work/floppy.img,if=floppy,index=0,format=raw \
 	-netdev user,id=n0 -device pcnet,netdev=n0 -display none -monitor none
 rc=$?
+tr -d '\r' < out/install.log | tail -40 || true
 for f in out/*.ppm; do [ -f "$f" ] && pnmtopng $f > ${f%.ppm}.png && rm $f; done
-exit $rc
+[ $rc -eq 0 ] || exit $rc
+
+# First boot from the disk; the finish script put the console on ttya.
+. ci/sol9/vm9.sh
+VM_LOG=$PWD/out/console.log
+vm_qemu
+if ! vm_wait_ssh 20; then
+	tr -d '\r' < "$VM_LOG" | tail -80
+	exit 1
+fi
+vm_ssh 'uname -a; cat /etc/release; df -k /; ls -l /usr/ccs/bin/ld /usr/include/stdio.h; pkginfo | wc -l'
+vm_shutdown
+tr -d '\r' < "$VM_LOG" | tail -30
+qemu-img convert -O qcow2 vm9/disk.qcow2 vm9/base.qcow2
+rm -f vm9/disk.qcow2
+ls -l vm9

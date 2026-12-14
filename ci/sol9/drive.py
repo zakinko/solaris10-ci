@@ -133,7 +133,12 @@ for line in open(scen):
             t = poll_screen(True)
             same = same + 1 if t == prev else 0
             prev = t
-            if 'F2_' in t and same >= 4:
+            if 'F4_Bypass' in t and same >= 4:
+                # kdmconfig: no window system
+                print('[drive] F4', flush=True)
+                qcmd('send-key', keys=[{'type': 'qcode', 'data': 'f4'}])
+                same = 0
+            elif 'F2_' in t and same >= 4:
                 print('[drive] F2', flush=True)
                 qcmd('send-key', keys=[{'type': 'qcode', 'data': 'f2'}])
                 same = 0

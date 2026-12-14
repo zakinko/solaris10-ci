@@ -71,6 +71,15 @@ jobs:
           [ -n "${SCRIPT:-}" ] || . ci/sol9/job
           echo "running $SCRIPT $ARG"
           timeout $(( ${MINUTES:-60} * 60 )) sh $SCRIPT $ARG
+      - name: Save base image
+        if: hashFiles('vm9/base.qcow2') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            vm9/base.qcow2
+            vm9/id_rsa
+            vm9/id_rsa.pub
+          key: sol9-base-u2-v1
       - name: Upload out
         if: always()
         uses: actions/upload-artifact@v4
