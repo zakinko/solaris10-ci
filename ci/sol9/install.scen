@@ -11,4 +11,4 @@ key 0.5 f2
 sexpect 300 (?i)type of install|boot arguments|Select \(b\)oot
 sleep 2
 type b - install\n
-sleep 2400
+autof2 2700

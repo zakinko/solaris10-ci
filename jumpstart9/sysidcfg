@@ -3,6 +3,6 @@ terminal=vt100
 timezone=UTC
 timeserver=localhost
 name_service=NONE
-network_interface=primary {dhcp protocol_ipv6=no}
+network_interface=primary {hostname=sol9 ip_address=10.0.2.15 netmask=255.255.255.0 default_route=10.0.2.2 protocol_ipv6=no}
 security_policy=NONE
 root_password=QzMTisRMr/WKg

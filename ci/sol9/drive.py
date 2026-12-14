@@ -124,6 +124,20 @@ for line in open(scen):
             if time.time() > end or q.poll() is not None:
                 shot('fail'); print('\n[drive] FAILED waiting for screen ' + rx); q.kill(); sys.exit(1)
             pump(1.5)
+    elif op == 'autof2':
+        # Take the default (F2) on any screen offering it that has
+        # stayed the same for 8 seconds, until qemu exits.
+        end = time.time() + float(rest)
+        same, prev = 0, ''
+        while q.poll() is None and time.time() < end:
+            t = poll_screen(True)
+            same = same + 1 if t == prev else 0
+            prev = t
+            if 'F2_' in t and same >= 4:
+                print('[drive] F2', flush=True)
+                qcmd('send-key', keys=[{'type': 'qcode', 'data': 'f2'}])
+                same = 0
+            pump(2)
     elif op == 'type':
         typekeys(codecs.escape_decode(rest)[0].decode())
     elif op == 'shot': shot(rest)
