@@ -29,8 +29,21 @@ for f in out/*.ppm; do [ -f "$f" ] && pnmtopng $f > ${f%.ppm}.png && rm $f; done
 # First boot from the disk; the finish script put the console on ttya.
 . ci/sol9/vm9.sh
 VM_LOG=$PWD/out/console.log
+# The first boot runs the Web Start launcher, which asks for CD 2 on the
+# console; its packages are in already, so skip it.
+cat > work/first.scen <<'S'
+expect 900 Media \[1\]:
+send 3\r
+expect 900 console login:
+sleep 20
+S
+python3 ci/sol9/drive.py work/first.scen out/first.log -- \
+	qemu-system-x86_64 -machine pc,accel=kvm -cpu pentium3 -m 2048 -no-reboot \
+	-drive file=vm9/disk.qcow2,if=ide,index=0,cache=unsafe \
+	-netdev user,id=n0 -device pcnet,netdev=n0 -display none -monitor none ||
+	echo "first boot ended without a login prompt"
 vm_qemu
-if ! vm_wait_ssh 25; then
+if ! vm_wait_ssh 20; then
 	tr -d '\r' < "$VM_LOG" | tail -80
 	exit 1
 fi
