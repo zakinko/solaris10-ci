@@ -6,6 +6,7 @@ serial output to LOG, and work through SCENARIO, one step per line:
   expect SECS REGEX   wait for REGEX in the serial output since the last match
   send TEXT           write TEXT to the serial port (\\r \\n \\e \\xNN escapes)
   key SECS KEY...     after SECS, press keys on the VGA keyboard (QMP send-key)
+  answer REGEX TEXT   from now on, send TEXT whenever REGEX shows up (REGEX has no spaces)
   shot NAME           write the VGA screen to out/NAME.ppm
   sleep SECS
   wait SECS           wait for qemu to exit
@@ -43,13 +44,14 @@ qcmd('qmp_capabilities')
 lf = open(log, 'ab')
 buf = b''
 def pump(t):
-    global buf
+    global buf, abuf
     end = time.time() + t
     while time.time() < end:
         try:
             d = ser.recv(65536)
             if d:
-                lf.write(d); lf.flush(); buf += d
+                lf.write(d); lf.flush(); buf += d; abuf += d
+                check_answers()
                 sys.stdout.write(d.decode('latin-1').replace('\r', '')); sys.stdout.flush()
                 continue
         except BlockingIOError: pass
@@ -89,6 +91,22 @@ def typekeys(text):
         else: ks = [c]
         qcmd('send-key', keys=[{'type': 'qcode', 'data': x} for x in ks])
         time.sleep(0.08)
+def qquit():
+    # quit flushes the disk; killing qemu loses what cache=unsafe held.
+    try: qcmd('quit')
+    except Exception: pass
+    try: q.wait(30)
+    except Exception: q.kill()
+answers = []
+def check_answers():
+    global abuf
+    for r, text in answers:
+        m = r.search(abuf)
+        if m:
+            abuf = abuf[m.end():]
+            print('\n[drive] answering ' + r.pattern.decode(), flush=True)
+            ser.setblocking(True); ser.sendall(text); ser.setblocking(False)
+abuf = b''
 def shot(n):
     qcmd('screendump', filename=os.path.abspath('out/%s.ppm' % n))
 for line in open(scen):
@@ -104,8 +122,12 @@ for line in open(scen):
             m = r.search(buf)
             if m: buf = buf[m.end():]; break
             if time.time() > end or q.poll() is not None:
-                shot('fail'); print('\n[drive] FAILED waiting for ' + rx); q.kill(); sys.exit(1)
+                shot('fail'); print('\n[drive] FAILED waiting for ' + rx); qquit(); sys.exit(1)
             pump(1)
+    elif op == 'answer':
+        # answer REGEX TEXT: whenever REGEX appears later, send TEXT
+        rx, _, text = rest.partition(' ')
+        answers.append((re.compile(rx.encode()), codecs.escape_decode(text)[0]))
     elif op == 'send':
         ser.setblocking(True)
         ser.sendall(codecs.escape_decode(rest.replace('\\e', '\\x1b'))[0])
@@ -122,7 +144,7 @@ for line in open(scen):
         end = time.time() + float(secs)
         while not r.search(poll_screen(True)):
             if time.time() > end or q.poll() is not None:
-                shot('fail'); print('\n[drive] FAILED waiting for screen ' + rx); q.kill(); sys.exit(1)
+                shot('fail'); print('\n[drive] FAILED waiting for screen ' + rx); qquit(); sys.exit(1)
             pump(1.5)
     elif op == 'autof2':
         # Take the default (F2) on any screen offering it that has
@@ -150,7 +172,7 @@ for line in open(scen):
     elif op == 'wait':
         end = time.time() + float(rest)
         while q.poll() is None and time.time() < end: pump(1)
-        if q.poll() is None: shot('timeout'); print('[drive] qemu still running'); q.kill(); sys.exit(1)
+        if q.poll() is None: shot('timeout'); print('[drive] qemu still running'); qquit(); sys.exit(1)
 print('\n[drive] scenario done', flush=True)
 if q.poll() is None:
     qcmd('quit')

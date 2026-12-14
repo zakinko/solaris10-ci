@@ -29,11 +29,11 @@ for f in out/*.ppm; do [ -f "$f" ] && pnmtopng $f > ${f%.ppm}.png && rm $f; done
 # First boot from the disk; the finish script put the console on ttya.
 . ci/sol9/vm9.sh
 VM_LOG=$PWD/out/console.log
-# The first boot runs the Web Start launcher, which asks for CD 2 on the
-# console; its packages are in already, so skip it.
+# If the first boot still runs the Web Start launcher, which asks for
+# CD 2 on the console, skip it: its packages are in already.
 cat > work/first.scen <<'S'
-expect 900 Media \[1\]:
-send 3\r
+answer Media.\[1\]: 3\r
+answer 1\.\sSkip\sInstallation 1\r
 expect 900 console login:
 sleep 20
 S
