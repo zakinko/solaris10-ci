@@ -1,0 +1,28 @@
+#!/bin/sh
+# JumpStart finish script; the new system is mounted on /a.
+
+# Root logs in over ssh with the key the image build generated.
+mkdir -p /a/.ssh
+chmod 700 /a/.ssh
+cat > /a/.ssh/authorized_keys <<'KEY'
+@PUBKEY@
+KEY
+chmod 600 /a/.ssh/authorized_keys
+sed -e 's/^PermitRootLogin.*/PermitRootLogin yes/' \
+	/a/etc/ssh/sshd_config > /a/etc/ssh/sshd_config.new &&
+	mv /a/etc/ssh/sshd_config.new /a/etc/ssh/sshd_config
+
+# The installed system boots without the Configuration Assistant's
+# menus and talks to the first serial port, which CI logs.
+cat >> /a/boot/solaris/bootenv.rc <<'RC'
+setprop input-device 'ttya'
+setprop output-device 'ttya'
+setprop auto-boot? 'true'
+RC
+
+# No kdmconfig, power management or OpenWindows questions at first boot.
+touch /a/etc/.UNCONFIGURED.kdmconfig.done 2>/dev/null
+touch /a/noautoshutdown
+rm -f /a/etc/rc2.d/S99dtlogin
+
+echo "finish script done"

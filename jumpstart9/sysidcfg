@@ -1,0 +1,8 @@
+system_locale=C
+terminal=vt100
+timezone=UTC
+timeserver=localhost
+name_service=NONE
+network_interface=primary {dhcp protocol_ipv6=no}
+security_policy=NONE
+root_password=QzMTisRMr/WKg

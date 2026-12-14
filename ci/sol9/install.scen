@@ -1,0 +1,18 @@
+sexpect 120 F2_Continue
+key 1 f2
+sexpect 600 F2_Continue
+sleep 5
+key 1 f2
+sexpect 300 Boot Solaris
+sleep 3
+key 0.5 down
+key 0.5 down
+key 0.5 down
+sleep 2
+key 0.5 spc
+sleep 2
+key 0.5 f2
+sexpect 300 (?i)type of install|boot arguments
+sleep 2
+type b - install\n
+sleep 1800
