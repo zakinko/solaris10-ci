@@ -1,0 +1,32 @@
+#!/bin/sh
+# Boot vm9/base.qcow2 through a fresh overlay vm9/disk.qcow2, add
+# OpenCSW's last Solaris 9 i386 packages for gcc 4.6, GNU make and tar,
+# and build a perl new enough for OpenSSL's Configure (5.26) into
+# /opt/perl.  The overlay is the cached tools layer.
+set -u
+. ci/sol9/vm9.sh
+chmod 600 vm9/id_rsa
+CSW=https://mirror.opencsw.org/opencsw/bratislava/i386/5.9
+PERL=https://www.cpan.org/src/5.0/perl-5.38.2.tar.gz
+mkdir -p fetch/csw
+curl -fsSL --retry 3 -o fetch/catalog $CSW/catalog || exit 1
+python3 ci/sol9/csw-resolve.py fetch/catalog gcc4core gmake gtar ggrep gsed coreutils > fetch/csw/ORDER || exit 1
+while read f; do
+	curl -fsSL --retry 3 -o "fetch/csw/$f" "$CSW/$(printf %s "$f" | sed 's/,/%2c/g; s/=/%3d/g; s/+/%2b/g')" || { echo "cannot fetch $f"; exit 1; }
+done < fetch/csw/ORDER
+echo "$(wc -l < fetch/csw/ORDER) OpenCSW packages"
+curl -fsSL --retry 3 -o fetch/perl.tar.gz $PERL || exit 1
+(cd fetch && tar cf ../tools.tar csw perl.tar.gz)
+qemu-img create -q -f qcow2 -b base.qcow2 -F qcow2 vm9/disk.qcow2
+VM_LOG=$PWD/out/console.log
+vm_qemu
+vm_wait_ssh 15 || { tr -d '\r' < "$VM_LOG" | tail -60; exit 1; }
+vm_scp tools.tar /var/tmp/tools.tar
+vm_scp guest/sol9-tools.sh /var/tmp/sol9-tools.sh
+rc=0
+vm_ssh '/usr/xpg4/bin/sh /var/tmp/sol9-tools.sh' > out/tools.log 2>&1 || rc=$?
+tail -80 out/tools.log
+vm_shutdown
+[ $rc -eq 0 ] || exit $rc
+mv vm9/disk.qcow2 vm9/tools.qcow2
+ls -l vm9
