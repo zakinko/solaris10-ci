@@ -18,6 +18,7 @@ python3 ci/sol9/drive.py ci/sol9/install.scen out/install.log -- \
 	qemu-system-x86_64 -machine pc,accel=kvm -cpu pentium3 -m 1024 -no-reboot \
 	-drive file=vm9/disk.qcow2,if=ide,index=0,cache=unsafe \
 	-drive file=media9/cd1.iso,if=ide,index=2,media=cdrom,readonly=on -boot d \
+	-drive file=media9/cd2.iso,if=ide,index=3,media=cdrom,readonly=on \
 	-drive file=work/floppy.img,if=floppy,index=0,format=raw \
 	-netdev user,id=n0 -device pcnet,netdev=n0 -display none -monitor none
 rc=$?
@@ -29,7 +30,7 @@ for f in out/*.ppm; do [ -f "$f" ] && pnmtopng $f > ${f%.ppm}.png && rm $f; done
 . ci/sol9/vm9.sh
 VM_LOG=$PWD/out/console.log
 vm_qemu
-if ! vm_wait_ssh 20; then
+if ! vm_wait_ssh 25; then
 	tr -d '\r' < "$VM_LOG" | tail -80
 	exit 1
 fi

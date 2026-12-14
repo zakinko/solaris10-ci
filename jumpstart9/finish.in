@@ -1,6 +1,53 @@
 #!/bin/sh
 # JumpStart finish script; the new system is mounted on /a.
 
+# JumpStart from CD 1 leaves CD 2 for an interactive launcher on the
+# first boot.  CD 2 carries the linker and assembler (SUNWbtool) and
+# ssh, so add its packages here from the second CD-ROM drive instead.
+W=/a/var/tmp
+cat > $W/admin <<'ADM'
+mail=
+instance=overwrite
+partial=nocheck
+runlevel=nocheck
+idepend=nocheck
+rdepend=nocheck
+space=nocheck
+setuid=nocheck
+conflict=nocheck
+action=nocheck
+basedir=default
+ADM
+mkdir -p $W/cd2
+for d in /dev/dsk/c*t*d*s0 /dev/dsk/c*t*d*s2; do
+	mount -F hsfs -o ro $d $W/cd2 2>/dev/null || continue
+	[ -d $W/cd2/Solaris_9/Product/SUNWbtool ] && break
+	umount $W/cd2
+done
+if [ -d $W/cd2/Solaris_9/Product/SUNWbtool ]; then
+	n=0
+	for p in `ls $W/cd2/Solaris_9/Product`; do
+		[ -d /a/var/sadm/pkg/$p ] && continue
+		pkgadd -n -R /a -a $W/admin -d $W/cd2/Solaris_9/Product $p \
+			>> /a/var/sadm/system/logs/cd2.log 2>&1 && n=`expr $n + 1`
+	done
+	echo "added $n packages from CD 2"
+	umount $W/cd2
+else
+	echo "CD 2 not found"
+fi
+rmdir $W/cd2; rm -f $W/admin
+# The first boot would otherwise ask for CD 2.
+for f in /a/etc/rc2.d/* /a/etc/rc3.d/* /a/etc/rcS.d/*; do
+	if grep -i -l -e launcher -e webstart -e 'CD 2' $f >/dev/null 2>&1; then
+		echo "removing $f"; rm -f $f
+	fi
+done
+ls /a/var/sadm/launcher 2>/dev/null && rm -rf /a/var/sadm/launcher
+# kdmconfig asks about the window system on the first boot.
+grep -v kdmconfig /a/etc/.sysidconfig.apps > $W/apps && cp $W/apps /a/etc/.sysidconfig.apps
+rm -f $W/apps
+
 # Root logs in over ssh with the key the image build generated.
 mkdir -p /a/.ssh
 chmod 700 /a/.ssh
