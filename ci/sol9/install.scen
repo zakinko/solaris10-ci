@@ -1,18 +1,14 @@
-sexpect 120 F2_Continue
+sexpect 120 F2_Continue    F3_Specific
 key 1 f2
-sexpect 600 F2_Continue
-sleep 5
-key 1 f2
+sexpect 600 Identified Devices
+key 2 f2
 sexpect 300 Boot Solaris
 sleep 3
 key 0.5 down
-key 0.5 down
-key 0.5 down
-sleep 2
-key 0.5 spc
+key 0.5 ret
 sleep 2
 key 0.5 f2
-sexpect 300 (?i)type of install|boot arguments
+sexpect 300 (?i)type of install|boot arguments|Select \(b\)oot
 sleep 2
 type b - install\n
-sleep 1800
+sleep 2400
