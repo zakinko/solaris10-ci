@@ -1,1 +1,1 @@
-SCRIPT=ci/sol9/install.sh ARG= MINUTES=60
+SCRIPT=ci/sol9/install.sh ARG= MINUTES=90
