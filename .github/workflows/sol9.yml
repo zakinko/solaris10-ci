@@ -4,6 +4,11 @@ name: sol9
 # script from this repository with them in media9/; out/ is uploaded.
 
 on:
+  # workflow_dispatch only works once the file is on main; while this
+  # lives on its branch, a push of ci/sol9/job runs what it names.
+  push:
+    branches: [solaris9]
+    paths: [ci/sol9/job]
   workflow_dispatch:
     inputs:
       script:
@@ -16,7 +21,7 @@ on:
         default: "60"
 
 concurrency:
-  group: sol9-${{ inputs.script }}
+  group: sol9
   cancel-in-progress: true
 
 permissions:
@@ -31,7 +36,7 @@ env:
 jobs:
   run:
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ fromJSON(inputs.minutes) }}
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - name: Restore media
@@ -57,8 +62,15 @@ jobs:
           sudo apt-get -qq install -y --no-install-recommends qemu-system-x86 qemu-utils \
             xorriso p7zip-full dosfstools mtools netpbm >/dev/null
           sudo chmod 666 /dev/kvm
-      - name: Run ${{ inputs.script }}
-        run: mkdir -p out && sh ${{ inputs.script }} ${{ inputs.arg }}
+      - name: Run
+        env:
+          SCRIPT: ${{ inputs.script }}
+          ARG: ${{ inputs.arg }}
+        run: |
+          mkdir -p out
+          [ -n "${SCRIPT:-}" ] || . ci/sol9/job
+          echo "running $SCRIPT $ARG"
+          timeout $(( ${MINUTES:-60} * 60 )) sh $SCRIPT $ARG
       - name: Upload out
         if: always()
         uses: actions/upload-artifact@v4

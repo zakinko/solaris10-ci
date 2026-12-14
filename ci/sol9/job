@@ -1,0 +1,1 @@
+SCRIPT=ci/sol9/explore.sh ARG= MINUTES=30
