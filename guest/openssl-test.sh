@@ -50,6 +50,11 @@ gmake --version | head -1
 rm -rf /var/tmp/ossl && mkdir -p /var/tmp/ossl && cd /var/tmp/ossl
 gzip -dc /var/tmp/openssl-*.tar.gz | gtar xf -
 cd openssl-*
+# A platform's source adjustments, if given (Solaris 9 needs some).
+if [ -f /var/tmp/pre-build.sh ]; then
+	echo "=== pre-build"
+	sh /var/tmp/pre-build.sh
+fi
 
 # security/openssl passes OPENSSL_HOST.SunOS-${MACHINE_ARCH}.
 case $(grep '^ABI' /usr/pkg/etc/mk.conf 2>/dev/null | awk '{print $NF}') in
@@ -69,6 +74,10 @@ echo "=== build"
 if ! gmake -j2 depend all > ../build.log 2>&1; then
 	echo "BUILD FAILED"
 	grep -n -i -E 'undefined|error|referenced in' ../build.log | head -60
+	# Every failing file at once, not only the first.
+	gmake -k all > ../build-k.log 2>&1
+	echo "--- all errors (gmake -k)"
+	grep -E 'error:|undefined|referenced in' ../build-k.log | sort | uniq -c | sort -rn | head -80
 	tail -40 ../build.log
 	exit 1
 fi
