@@ -34,6 +34,7 @@ VM_LOG=$PWD/out/console.log
 cat > work/first.scen <<'S'
 answer Media.\[1\]: 3\r
 answer 1\.\sSkip\sInstallation 1\r
+answer Press.Return.to.reboot \r
 expect 900 console login:
 sleep 20
 S
