@@ -30,3 +30,14 @@ if ! gcc -o /var/tmp/si /var/tmp/si.c >/dev/null 2>&1 &&
 		mv $f.new $f && echo "patched $f"
 fi
 rm -f /var/tmp/si /var/tmp/si.c
+
+# Nor isblank (C99).  ctype_internal_test.c already defines its own for
+# old VMS and Tru64 libcs; use it here as well.
+f=test/ctype_internal_test.c
+printf '#include <ctype.h>\nint main(void){return isblank(32);}\n' > /var/tmp/ib.c
+if ! gcc -O0 -o /var/tmp/ib /var/tmp/ib.c >/dev/null 2>&1 &&
+   grep '^#if (defined(__VMS) && __CRTL_VER <= 80400000) || defined(__osf__)$' $f >/dev/null; then
+	sed 's/^#if (defined(__VMS) && __CRTL_VER <= 80400000) || defined(__osf__)$/#if 1 \/* no isblank in libc here *\//' $f > $f.new &&
+		mv $f.new $f && echo "patched $f"
+fi
+rm -f /var/tmp/ib /var/tmp/ib.c

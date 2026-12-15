@@ -75,7 +75,7 @@ if ! gmake -j2 depend all > ../build.log 2>&1; then
 	echo "BUILD FAILED"
 	grep -n -i -E 'undefined|error|referenced in' ../build.log | head -60
 	# Every failing file at once, not only the first.
-	gmake -k all > ../build-k.log 2>&1
+	MAKEFLAGS=k gmake -k all > ../build-k.log 2>&1
 	echo "--- all errors (gmake -k)"
 	grep -E 'error:|undefined|referenced in' ../build-k.log | sort | uniq -c | sort -rn | head -80
 	tail -40 ../build.log
