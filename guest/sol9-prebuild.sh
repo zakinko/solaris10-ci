@@ -24,12 +24,21 @@ fi
 # based on long.  Whether libc has it is found by linking.
 f=apps/lib/opt.c
 printf '#include <inttypes.h>\nint main(void){return (int)strtoimax("0",0,0);}\n' > /var/tmp/si.c
-if ! gcc -o /var/tmp/si /var/tmp/si.c >/dev/null 2>&1 &&
+nosi=
+gcc -o /var/tmp/si /var/tmp/si.c >/dev/null 2>&1 || nosi=1
+if [ -n "$nosi" ] &&
    grep '^#if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 199901L && defined(INTMAX_MAX)' $f >/dev/null; then
 	sed 's/^#if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 199901L && defined(INTMAX_MAX).*/#if 0 \/* no strtoimax on this system *\//' $f > $f.new &&
 		mv $f.new $f && echo "patched $f"
 fi
 rm -f /var/tmp/si /var/tmp/si.c
+# params_conversion_test.c maps them to strtoll and strtoull on VMS,
+# which Solaris 9 has; do the same.
+f=test/params_conversion_test.c
+if [ -n "$nosi" ] && grep '^#ifdef OPENSSL_SYS_VMS$' $f >/dev/null; then
+	sed 's/^#ifdef OPENSSL_SYS_VMS$/#if 1 \/* no strtoimax in libc here *\//' $f > $f.new &&
+		mv $f.new $f && echo "patched $f"
+fi
 
 # Nor isblank (C99).  ctype_internal_test.c already defines its own for
 # old VMS and Tru64 libcs; use it here as well.
