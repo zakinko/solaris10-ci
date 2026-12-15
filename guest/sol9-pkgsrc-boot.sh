@@ -26,7 +26,12 @@ if [ ! -x /usr/pkg/bin/bmake ]; then
 	# archive_write_set_format_7zip.c and archive_write_add_filter_zstd.c;
 	# Solaris 9's libc has none, though <inttypes.h> declares it.
 	# intmax_t is long long here, so strtoll is the same function.
-	env CC='/opt/csw/bin/gcc-4.6 -std=gnu99 -Dstrtoimax=strtoll -Dstrtoumax=strtoull' ./bootstrap --prefix /usr/pkg \
+	# Solaris 9's <bzlib.h> (bzip2 1.0.1) uses FILE without including
+	# <stdio.h>, and libarchive's archive_read_support_format_7zip.c
+	# includes it before anything that brings in <stdio.h>.  The
+	# bootstrap's libarchive does not need bzip2; make configure miss it.
+	env ac_cv_header_bzlib_h=no \
+	    CC='/opt/csw/bin/gcc-4.6 -std=gnu99 -Dstrtoimax=strtoll -Dstrtoumax=strtoull' ./bootstrap --prefix /usr/pkg \
 		--abi=32 --make-jobs 4 --workdir /var/tmp/bootstrap-work \
 		> /var/tmp/bootstrap.log 2>&1
 	rc=$?
