@@ -17,7 +17,7 @@ for p in lang/gcc7; do
 		grep -n -E 'error|Error|\*\*\*|undefined|Undefined' /var/tmp/build-${p##*/}.log | tail -40
 		tail -60 /var/tmp/build-${p##*/}.log
 		for c in $(ls -t $(find /var/tmp/pkgsrc-work -name config.log) 2>/dev/null | head -1); do
-			echo "=== $c"; grep -n -B5 -A25 'checking whether the C compiler works' $c | tail -60
+			echo "=== $c"; ggrep -n -B5 -A40 'checking whether the C compiler works' $c | tail -60
 		done
 		for w in $(find /var/tmp/pkgsrc-work -name wrapper.log | head -1); do
 			echo "=== $w"; tail -30 $w
