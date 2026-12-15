@@ -13,6 +13,13 @@ for f in ${FETCH:-}; do
 	[ "$name" != "$f" ] || name=${url##*/}
 	curl -fsSL --retry 3 -o "fetch/$name" "$url" || exit 1
 done
+# Repack tarballs as plain ustar: no pax headers for the guest's tars.
+for f in fetch/*.tar.gz; do
+	[ -f "$f" ] || continue
+	rm -rf fetch/x && mkdir fetch/x && tar -xzf "$f" -C fetch/x || exit 1
+	(cd fetch/x && tar --format=ustar --owner=0 --group=0 -czf "../${f#fetch/}" *) || exit 1
+	rm -rf fetch/x
+done
 VM_LOG=$PWD/out/console.log
 vm_qemu -snapshot
 vm_wait_ssh 15 || exit 1
