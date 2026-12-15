@@ -13,6 +13,7 @@ set -u
 chmod 600 vm9/id_rsa
 stage=${1:?stage}
 under=${2:-pkgsrc.qcow2}
+case $under in pkgsrc.qcow2) ;; *) under=stage-$under.qcow2 ;; esac
 mkdir -p fetch
 case $stage in
 boot)
@@ -22,7 +23,7 @@ boot)
 	under=tools.qcow2 out=pkgsrc.qcow2
 	;;
 *)
-	out=$stage.qcow2
+	out=stage-$stage.qcow2
 	;;
 esac
 if [ -f vm9/wip.qcow2 ] && [ "$(cat vm9/wip.stage 2>/dev/null)" = "$stage" ]; then
@@ -51,6 +52,7 @@ grep -q '^stage done' out/$stage.log || rc=1
 vm_shutdown
 if [ $rc -eq 0 ]; then
 	mv vm9/disk.qcow2 vm9/$out
+	case $stage in boot) ;; *) touch vm9/stage-new ;; esac
 else
 	# Kept apart, to be resumed by the next run (see the workflow).
 	mv vm9/disk.qcow2 vm9/wip.qcow2
