@@ -10,17 +10,24 @@ CSW=https://mirror.opencsw.org/opencsw/bratislava/i386/5.9
 PERL=https://www.cpan.org/src/5.0/perl-5.38.2.tar.gz
 mkdir -p fetch/csw
 # The mirror sends its certificate without the Let's Encrypt
-# intermediate that signed it.  Fetch that intermediate from the
-# address the certificate names.  A certificate in --cacert is a trust
-# anchor and is not checked further, so verify it against the system
-# roots and check its subject before adding it to the bundle.
-curl -fsSL --retry 3 -o fetch/yr1.der http://yr1.i.lencr.org/ || exit 1
+# intermediate (YR1) that signed it.  Fetch YR1, and Root YR above it as
+# cross-signed by ISRG Root X1 (the runners' store predates Root YR),
+# from the addresses the certificates name.  A certificate in --cacert
+# is a trust anchor and is not checked further, so verify both up to
+# the system roots and check their subjects before adding them.
+command curl -fsSL --retry 3 -o fetch/yr1.der http://yr1.i.lencr.org/ || exit 1
+command curl -fsSL --retry 3 -o fetch/yr.der http://yr.i.lencr.org/ || exit 1
 openssl x509 -inform DER -in fetch/yr1.der -out fetch/yr1.pem || exit 1
-openssl verify -CAfile /etc/ssl/certs/ca-certificates.crt fetch/yr1.pem |
-	grep -q ': OK$' || { echo "the intermediate does not verify"; exit 1; }
+openssl x509 -inform DER -in fetch/yr.der -out fetch/yr.pem || exit 1
+openssl verify -CAfile /etc/ssl/certs/ca-certificates.crt fetch/yr.pem |
+	grep -q ': OK$' || { echo "Root YR does not verify"; exit 1; }
+openssl verify -CAfile /etc/ssl/certs/ca-certificates.crt -untrusted fetch/yr.pem \
+	fetch/yr1.pem | grep -q ': OK$' || { echo "YR1 does not verify"; exit 1; }
+openssl x509 -in fetch/yr.pem -noout -subject | grep -q "O *= *ISRG, CN *= *Root YR$" ||
+	{ echo "unexpected root: $(openssl x509 -in fetch/yr.pem -noout -subject)"; exit 1; }
 openssl x509 -in fetch/yr1.pem -noout -subject | grep -q "O *= *Let's Encrypt, CN *= *YR1$" ||
 	{ echo "unexpected intermediate: $(openssl x509 -in fetch/yr1.pem -noout -subject)"; exit 1; }
-cat /etc/ssl/certs/ca-certificates.crt fetch/yr1.pem > fetch/ca.pem
+cat /etc/ssl/certs/ca-certificates.crt fetch/yr.pem fetch/yr1.pem > fetch/ca.pem
 curl() { command curl --cacert fetch/ca.pem "$@"; }
 curl -fsSL --retry 3 -o fetch/catalog $CSW/catalog || exit 1
 python3 ci/sol9/csw-resolve.py fetch/catalog gcc4core gmake gtar ggrep gsed coreutils > fetch/csw/ORDER || exit 1
