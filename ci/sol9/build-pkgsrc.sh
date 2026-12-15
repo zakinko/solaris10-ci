@@ -1,0 +1,59 @@
+#!/bin/sh
+# build-pkgsrc.sh STAGE [UNDER]: build one pkgsrc layer on the Solaris 9 image.
+#   boot   bootstrap pkgsrc-current into /usr/pkg on top of vm9/tools.qcow2,
+#          giving vm9/pkgsrc.qcow2
+#   other  run guest/sol9-pkgsrc-STAGE.sh on top of vm9/UNDER (the
+#          second argument, pkgsrc.qcow2 by default)
+#          (or of an unfinished vm9/STAGE.qcow2), giving vm9/STAGE.qcow2
+# The guest cannot fetch over modern TLS; pkgsrc fetches its distfiles
+# over http with OpenCSW's wget, which this script lays out under
+# /opt/csw like build-tools.sh does.
+set -u
+. ci/sol9/vm9.sh
+chmod 600 vm9/id_rsa
+stage=${1:?stage}
+under=${2:-pkgsrc.qcow2}
+mkdir -p fetch
+case $stage in
+boot)
+	command curl -fsSL --retry 3 -o fetch/pkgsrc.tar.gz \
+		https://cdn.NetBSD.org/pub/pkgsrc/current/pkgsrc.tar.gz || exit 1
+	sh ci/sol9/csw-fetch.sh wget || exit 1
+	under=tools.qcow2 out=pkgsrc.qcow2
+	;;
+*)
+	out=$stage.qcow2
+	;;
+esac
+if [ -f vm9/wip.qcow2 ] && [ "$(cat vm9/wip.stage 2>/dev/null)" = "$stage" ]; then
+	echo "resuming an unfinished $stage"
+	mv vm9/wip.qcow2 vm9/disk.qcow2
+else
+	qemu-img create -q -f qcow2 -b $under -F qcow2 vm9/disk.qcow2
+fi
+echo $stage > vm9/wip.stage
+VM_LOG=$PWD/out/console.log
+vm_qemu
+vm_wait_ssh 15 || exit 1
+for f in fetch/*; do
+	[ ! -f "$f" ] || vm_scp "$f" "/var/tmp/${f#fetch/}"
+done
+vm_scp guest/sol9-pkgsrc-$stage.sh /var/tmp/stage.sh
+rc=0
+# A time limit below the job's, so that what was done is kept.
+vm_ssh "/usr/xpg4/bin/sh /var/tmp/stage.sh" 2>&1 | tee out/$stage.log &
+tpid=$!
+( sleep $(( ${STAGE_MINUTES:-300} * 60 )); echo "STAGE TIME LIMIT"; kill $tpid ) &
+wpid=$!
+wait $tpid
+kill $wpid 2>/dev/null
+grep -q '^stage done' out/$stage.log || rc=1
+vm_shutdown
+if [ $rc -eq 0 ]; then
+	mv vm9/disk.qcow2 vm9/$out
+else
+	# Kept apart, to be resumed by the next run (see the workflow).
+	mv vm9/disk.qcow2 vm9/wip.qcow2
+fi
+ls -l vm9
+exit $rc

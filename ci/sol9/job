@@ -1,4 +1,1 @@
-SCRIPT="ci/sol9/run.sh guest/openssl-test.sh" ARG="f -test_cmp_http" MINUTES=210 TEST_MINUTES=170
-export TEST_MINUTES
-FETCH=https://github.com/zakinko/openssl/archive/ce866a2d39f73a640354abdc905984dda47dd8b2.tar.gz#openssl-ce866a2.tar.gz
-export FETCH
+SCRIPT=ci/sol9/build-pkgsrc.sh ARG=boot MINUTES=200

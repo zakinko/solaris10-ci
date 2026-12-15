@@ -6,7 +6,7 @@
 vm_qemu() {
 	# Solaris 9 is 32-bit and predates e1000g: pcn(7D) drives the
 	# PCnet card, ata(7D) the IDE disk.  The console is ttya.
-	qemu-system-x86_64 -machine pc,accel=kvm -cpu pentium3 -m ${VM_MEM:-2048} \
+	qemu-system-x86_64 -machine pc,accel=kvm -cpu pentium3 -m ${VM_MEM:-2048} -smp ${VM_SMP:-1} \
 		-drive file="$VM_DIR/disk.qcow2",if=ide,index=0,cache=unsafe \
 		-netdev user,id=n0,hostfwd=tcp:127.0.0.1:$VM_PORT-:22 \
 		-device pcnet,netdev=n0 \
