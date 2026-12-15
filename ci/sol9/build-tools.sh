@@ -39,6 +39,10 @@ while read f; do
 done < fetch/csw/ORDER
 echo "$(wc -l < fetch/csw/ORDER) OpenCSW packages"
 curl -fsSL --retry 3 -o fetch/perl.tar.gz $PERL || exit 1
+# Repack as plain ustar, which Solaris 9's tar reads.
+mkdir -p fetch/p && tar -xzf fetch/perl.tar.gz -C fetch/p || exit 1
+(cd fetch/p && tar --format=ustar --owner=0 --group=0 -czf ../perl.tar.gz perl-*) || exit 1
+rm -rf fetch/p
 # Solaris 9's pkgadd cannot take these packages (see csw-extract.py), so
 # lay their files out here and carry them in as one tar of /opt/csw.
 rm -rf fetch/root

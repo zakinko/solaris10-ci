@@ -22,9 +22,20 @@ gcc --version | head -1
 gcc -v 2>&1 | grep -i -e 'with-as' -e 'with-ld' -e 'Configured' | head -3
 echo 'int main(void){return 0;}' > t.c && gcc -std=gnu99 t.c -o t && ./t && echo "gcc links and runs"
 gmake --version | head -1
+# The last run hung at the gtar extraction; see whether gtar starts.
+gtar --version > gtar.out 2>&1 &
+gp=$!
+sleep 20
+if kill -0 $gp 2>/dev/null; then
+	echo "gtar --version does not finish:"; kill $gp
+	ldd /opt/csw/bin/gtar
+else
+	head -1 gtar.out
+fi
 
 if [ ! -x /opt/perl/bin/perl ]; then
-	gzip -dc perl.tar.gz | gtar xf -
+	date
+	gzip -dc perl.tar.gz | tar xf -
 	cd perl-5.*
 	date
 	sh Configure -des -Dprefix=/opt/perl -Dcc=gcc -Dmake=gmake \
