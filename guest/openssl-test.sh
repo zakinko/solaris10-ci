@@ -8,6 +8,8 @@
 #           targets set neither -pthread nor -D_REENTRANT, so errno is
 #           not per-thread)
 #        e  as d, without -lrt
+#        f  as e, with -pthread (Solaris 9: its libc's pthread functions
+#           are stubs, and the solaris gcc targets link no thread library)
 #   $2... passed to make test as TESTS (with V=1), e.g. -test_cmp_http
 #   to skip one or test_bio_dgram to run just that
 set -u
@@ -30,6 +32,7 @@ b) CPPFLAGS='-D_XOPEN_SOURCE=600 -D__EXTENSIONS__' LDFLAGS='' ;;
 c) CPPFLAGS='-D__EXTENSIONS__' LDFLAGS='-lrt' ;;
 d) CPPFLAGS='-D_REENTRANT' LDFLAGS='-lrt' ;;
 e) CPPFLAGS='-D_REENTRANT' LDFLAGS='' ;;
+f) CPPFLAGS='-D_REENTRANT' LDFLAGS='-pthread' ;;
 *) echo "unknown variant $v" >&2; exit 2 ;;
 esac
 # gcc 6 from pkgsrc comes first in PATH; gcc 3.4.3 cannot compile
