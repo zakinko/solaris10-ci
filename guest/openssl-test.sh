@@ -11,7 +11,8 @@
 #   $2... passed to make test as TESTS (with V=1), e.g. -test_cmp_http
 #   to skip one or test_bio_dgram to run just that
 set -u
-PATH=/usr/xpg4/bin:/usr/pkg/gcc6/bin:/usr/pkg/bin:/usr/sfw/bin:/usr/ccs/bin:/usr/bin:/usr/sbin:/bin
+# /opt holds the Solaris 9 image's tools (perl 5.38, OpenCSW gcc 4.6).
+PATH=/opt/perl/bin:/opt/csw/gcc4/bin:/opt/csw/bin:/usr/xpg4/bin:/usr/pkg/gcc6/bin:/usr/pkg/bin:/usr/sfw/bin:/usr/ccs/bin:/usr/bin:/usr/sbin:/bin
 export PATH
 v=${1:?variant}
 shift
@@ -49,15 +50,15 @@ gzip -dc /var/tmp/openssl-*.tar.gz | gtar xf -
 cd openssl-*
 
 # security/openssl passes OPENSSL_HOST.SunOS-${MACHINE_ARCH}.
-case $(grep '^ABI' /usr/pkg/etc/mk.conf | awk '{print $NF}') in
+case $(grep '^ABI' /usr/pkg/etc/mk.conf 2>/dev/null | awk '{print $NF}') in
 64) target=solaris64-x86_64-gcc ;;
 *)  target=solaris-x86-gcc ;;
 esac
-grep '^ABI' /usr/pkg/etc/mk.conf
+grep '^ABI' /usr/pkg/etc/mk.conf 2>/dev/null
 echo "=== config -t"
 ./config -t 2>&1 | tail -5
 echo "=== Configure (variant $v: CPPFLAGS=$CPPFLAGS LDFLAGS=$LDFLAGS)"
-env PERL=/usr/pkg/bin/perl perl ./Configure --prefix=/var/tmp/ossl/inst \
+env PERL="$(command -v perl)" perl ./Configure --prefix=/var/tmp/ossl/inst \
 	--libdir=lib --openssldir=/var/tmp/ossl/inst/ssl shared \
 	no-devcryptoeng $target || exit 1
 grep -E '^(CPPFLAGS|LDFLAGS|EX_LIBS|LIB_CPPFLAGS|LIB_LDFLAGS|CNF_CPPFLAGS|CNF_EX_LIBS)=' Makefile

@@ -9,14 +9,26 @@ chmod 600 vm9/id_rsa
 CSW=https://mirror.opencsw.org/opencsw/bratislava/i386/5.9
 PERL=https://www.cpan.org/src/5.0/perl-5.38.2.tar.gz
 mkdir -p fetch/csw
+# The mirror sends its certificate without the Let's Encrypt
+# intermediate that signed it.  Fetch that intermediate from the
+# address the certificate names (it is itself verified against the
+# system roots when curl builds the chain) and add it to the bundle.
+curl -fsSL --retry 3 -o fetch/yr1.der http://yr1.i.lencr.org/ || exit 1
+cat /etc/ssl/certs/ca-certificates.crt > fetch/ca.pem
+openssl x509 -inform DER -in fetch/yr1.der >> fetch/ca.pem || exit 1
+curl() { command curl --cacert fetch/ca.pem "$@"; }
 curl -fsSL --retry 3 -o fetch/catalog $CSW/catalog || exit 1
 python3 ci/sol9/csw-resolve.py fetch/catalog gcc4core gmake gtar ggrep gsed coreutils > fetch/csw/ORDER || exit 1
 while read f; do
 	curl -fsSL --retry 3 -o "fetch/csw/$f" "$CSW/$(printf %s "$f" | sed 's/,/%2c/g; s/=/%3d/g; s/+/%2b/g')" || { echo "cannot fetch $f"; exit 1; }
+	want=$(awk -v f="$f" '$4 == f {print $5}' fetch/catalog)
+	have=$(md5sum "fetch/csw/$f" | awk '{print $1}')
+	[ "$want" = "$have" ] || { echo "MD5 mismatch for $f"; exit 1; }
 done < fetch/csw/ORDER
 echo "$(wc -l < fetch/csw/ORDER) OpenCSW packages"
 curl -fsSL --retry 3 -o fetch/perl.tar.gz $PERL || exit 1
 (cd fetch && tar cf ../tools.tar csw perl.tar.gz)
+unset -f curl
 qemu-img create -q -f qcow2 -b base.qcow2 -F qcow2 vm9/disk.qcow2
 VM_LOG=$PWD/out/console.log
 vm_qemu
