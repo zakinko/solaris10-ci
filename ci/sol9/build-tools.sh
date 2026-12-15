@@ -39,7 +39,14 @@ while read f; do
 done < fetch/csw/ORDER
 echo "$(wc -l < fetch/csw/ORDER) OpenCSW packages"
 curl -fsSL --retry 3 -o fetch/perl.tar.gz $PERL || exit 1
-(cd fetch && tar cf ../tools.tar csw perl.tar.gz)
+# Solaris 9's pkgadd cannot take these packages (see csw-extract.py), so
+# lay their files out here and carry them in as one tar of /opt/csw.
+rm -rf fetch/root
+(cd fetch/csw && python3 ../../ci/sol9/csw-extract.py ../root $(cat ORDER)) > out/csw-installed.txt || exit 1
+echo "$(wc -l < out/csw-installed.txt) packages laid out under /opt/csw"
+ls -l fetch/root/opt/csw/bin | grep -i -e gcc -e gmake -e gtar
+(cd fetch/root && tar --format=ustar --owner=0 --group=0 -cf ../csw.tar opt) || exit 1
+(cd fetch && tar --format=ustar -cf ../tools.tar csw.tar perl.tar.gz) || exit 1
 unset -f curl
 qemu-img create -q -f qcow2 -b base.qcow2 -F qcow2 vm9/disk.qcow2
 VM_LOG=$PWD/out/console.log

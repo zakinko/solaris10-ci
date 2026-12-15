@@ -1,6 +1,6 @@
 #!/usr/xpg4/bin/sh
-# Solaris 9 guest: install the OpenCSW packages in /var/tmp/tools.tar
-# in dependency order, then build perl into /opt/perl.
+# Solaris 9 guest: unpack the OpenCSW tree from /var/tmp/tools.tar
+# into /opt/csw, then build perl into /opt/perl.
 set -eu
 PATH=/opt/csw/gcc4/bin:/opt/csw/bin:/usr/xpg4/bin:/usr/ccs/bin:/usr/bin:/usr/sbin:/bin
 export PATH
@@ -8,29 +8,15 @@ cd /var/tmp
 mkdir -p tools && cd tools
 tar xf /var/tmp/tools.tar
 rm -f /var/tmp/tools.tar
-cat > admin <<'ADM'
-mail=
-instance=overwrite
-partial=nocheck
-runlevel=nocheck
-idepend=nocheck
-rdepend=nocheck
-space=nocheck
-setuid=nocheck
-conflict=nocheck
-action=nocheck
-basedir=default
-ADM
-while read f; do
-	case $f in
-	*.gz) gzip -dc "csw/$f" > pkg.ds ;;
-	*) cp "csw/$f" pkg.ds ;;
-	esac
-	pkgadd -n -a admin -d pkg.ds all > pkgadd.log 2>&1 ||
-		{ echo "pkgadd $f failed"; tail -20 pkgadd.log; exit 1; }
-	echo "added $f"
-done < csw/ORDER
-rm -f pkg.ds
+# OpenCSW's files, laid out on the host (pkgadd here rejects the long
+# package names).
+(cd / && tar xf /var/tmp/tools/csw.tar)
+rm -f csw.tar
+# The cswalternatives class action that would link gcc to gcc-4.6 did
+# not run; make the links it would have made.
+for t in gcc cpp; do
+	[ -f /opt/csw/bin/$t ] || [ ! -f /opt/csw/bin/$t-4.6 ] || ln -s $t-4.6 /opt/csw/bin/$t
+done
 ls -l /opt/csw/bin/gcc* /opt/csw/gcc4/bin/gcc 2>&1 || true
 gcc --version | head -1
 gcc -v 2>&1 | grep -i -e 'with-as' -e 'with-ld' -e 'Configured' | head -3
@@ -38,7 +24,7 @@ echo 'int main(void){return 0;}' > t.c && gcc -std=gnu99 t.c -o t && ./t && echo
 gmake --version | head -1
 
 if [ ! -x /opt/perl/bin/perl ]; then
-	gzip -dc csw/../perl.tar.gz | gtar xf -
+	gzip -dc perl.tar.gz | gtar xf -
 	cd perl-5.*
 	sh Configure -des -Dprefix=/opt/perl -Dcc=gcc -Dmake=gmake \
 		-Dlocincpth= -Dloclibpth= > ../perl-configure.log 2>&1 ||
