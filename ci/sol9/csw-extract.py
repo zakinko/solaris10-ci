@@ -91,9 +91,14 @@ def install(root, pkg, pkginfo, pkgmap, tree):
             os.symlink(src, dest)
         else:
             s = src if src.startswith('/') else os.path.join(os.path.dirname(dest[len(root):]), src)
-            os.link(root + os.path.normpath(s), dest)
+            try:
+                os.link(root + os.path.normpath(s), dest)
+            except FileNotFoundError:
+                # a link to a file no package laid out (isaexec is set
+                # up by a class action); report it and go on
+                print('%s: skipped hard link %s -> %s' % (pkg, dest[len(root):], s), file=sys.stderr)
 
-root = sys.argv[1]
+root = os.path.abspath(sys.argv[1])
 for p in sys.argv[2:]:
     for pkg, pkginfo, pkgmap, tree in read_stream(p):
         if any(n.startswith('archive/') for n in tree):
