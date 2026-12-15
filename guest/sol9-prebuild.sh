@@ -18,12 +18,15 @@ if [ ! -f /usr/include/complex.h ] && grep '^#include <complex.h>' $f >/dev/null
 		mv $f.new $f && echo "patched $f"
 fi
 
-# strtoimax and strtoumax arrived with Solaris 10 too, though Solaris 9
-# has <inttypes.h> and C99 gcc defines INTMAX_MAX; opt.c then takes the
-# strtoimax path and the link fails.  Use its fallback based on long.
+# libc has no strtoimax or strtoumax before Solaris 10, though
+# <inttypes.h> declares them and C99 gcc defines INTMAX_MAX; opt.c
+# then takes the strtoimax path and the link fails.  Use its fallback
+# based on long.  Whether libc has it is found by linking.
 f=apps/lib/opt.c
-if ! grep strtoimax /usr/include/inttypes.h >/dev/null 2>&1 &&
+printf '#include <inttypes.h>\nint main(void){return (int)strtoimax("0",0,0);}\n' > /var/tmp/si.c
+if ! gcc -o /var/tmp/si /var/tmp/si.c >/dev/null 2>&1 &&
    grep '^#if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 199901L && defined(INTMAX_MAX)' $f >/dev/null; then
 	sed 's/^#if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 199901L && defined(INTMAX_MAX).*/#if 0 \/* no strtoimax on this system *\//' $f > $f.new &&
 		mv $f.new $f && echo "patched $f"
 fi
+rm -f /var/tmp/si /var/tmp/si.c
