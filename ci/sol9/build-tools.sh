@@ -55,8 +55,10 @@ vm_wait_ssh 15 || { tr -d '\r' < "$VM_LOG" | tail -60; exit 1; }
 vm_scp tools.tar /var/tmp/tools.tar
 vm_scp guest/sol9-tools.sh /var/tmp/sol9-tools.sh
 rc=0
-vm_ssh '/usr/xpg4/bin/sh /var/tmp/sol9-tools.sh' > out/tools.log 2>&1 || rc=$?
-tail -80 out/tools.log
+# Shown as it comes, so that a run stopped by the time limit shows how
+# far it got.
+vm_ssh '/usr/xpg4/bin/sh /var/tmp/sol9-tools.sh' 2>&1 | tee out/tools.log
+grep -q '^tools done' out/tools.log || rc=1
 vm_shutdown
 [ $rc -eq 0 ] || exit $rc
 mv vm9/disk.qcow2 vm9/tools.qcow2

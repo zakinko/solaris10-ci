@@ -26,13 +26,17 @@ gmake --version | head -1
 if [ ! -x /opt/perl/bin/perl ]; then
 	gzip -dc perl.tar.gz | gtar xf -
 	cd perl-5.*
+	date
 	sh Configure -des -Dprefix=/opt/perl -Dcc=gcc -Dmake=gmake \
 		-Dlocincpth= -Dloclibpth= > ../perl-configure.log 2>&1 ||
 		{ tail -40 ../perl-configure.log; exit 1; }
-	gmake -j4 > ../perl-build.log 2>&1 || { grep -n -i error ../perl-build.log | head -30; tail -40 ../perl-build.log; exit 1; }
+	date; echo "perl configured, building"
+	gmake > ../perl-build.log 2>&1 || { grep -n -i error ../perl-build.log | head -30; tail -40 ../perl-build.log; exit 1; }
+	date; echo "perl built, installing"
 	gmake install > ../perl-install.log 2>&1 || { tail -30 ../perl-install.log; exit 1; }
 	cd ..
 fi
 /opt/perl/bin/perl -v | sed -n 2p
 /opt/perl/bin/perl -MTest::More -e 'print "Test::More $Test::More::VERSION\n"'
 cd /var/tmp && rm -rf tools
+echo tools done
