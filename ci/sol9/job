@@ -1,2 +1,2 @@
-SCRIPT=ci/sol9/build-pkgsrc.sh ARG=boot MINUTES=200
-# 4
+SCRIPT=ci/sol9/build-pkgsrc.sh ARG=gcc7 MINUTES=330 STAGE_MINUTES=290
+export STAGE_MINUTES
