@@ -19,7 +19,10 @@ if [ ! -d /usr/pkgsrc ]; then
 	gzip -dc /var/tmp/pkgsrc.tar.gz | gtar xf - || exit 1
 fi
 rm -f /var/tmp/pkgsrc.tar.gz
-if [ ! -x /usr/pkg/bin/bmake ]; then
+# bmake is installed early, so a bootstrap that failed later leaves it
+# behind; judge by what the bootstrap installs last.
+if [ ! -x /usr/pkg/sbin/pkg_admin ] || [ ! -f /usr/pkg/etc/mk.conf ]; then
+	rm -rf /usr/pkg
 	cd /usr/pkgsrc/bootstrap
 	rm -rf /var/tmp/bootstrap-work
 	# libarchive (in pkg_install) calls strtoimax unconditionally in
@@ -43,6 +46,7 @@ if [ ! -x /usr/pkg/bin/bmake ]; then
 	fi
 	rm -rf /var/tmp/bootstrap-work
 fi
+grep -q '^MASTER_SITE_OVERRIDE' /usr/pkg/etc/mk.conf ||
 cat >> /usr/pkg/etc/mk.conf <<'MK'
 # The guest has no TLS the distfile mirrors accept; fetch over http
 # and let distinfo vouch for the files.
@@ -55,6 +59,6 @@ FETCH_OUTPUT_ARGS=	-O
 WRKOBJDIR=		/var/tmp/pkgsrc-work
 SKIP_LICENSE_CHECK=	yes
 MK
-cat /usr/pkg/etc/mk.conf
-/usr/pkg/bin/bmake -v 2>/dev/null | head -1 || true
+cat /usr/pkg/etc/mk.conf || exit 1
+/usr/pkg/sbin/pkg_info || exit 1
 echo stage done

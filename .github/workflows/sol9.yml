@@ -73,7 +73,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: vm9/pkgsrc.qcow2
-          key: sol9-pkgsrc-v1
+          key: sol9-pkgsrc-v2
       - name: Restore unfinished layer
         uses: actions/cache/restore@v4
         with:
@@ -128,7 +128,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: vm9/pkgsrc.qcow2
-          key: sol9-pkgsrc-v1
+          key: sol9-pkgsrc-v2
       - name: Save stage layers
         if: always() && hashFiles('vm9/stage-new') != ''
         continue-on-error: true
