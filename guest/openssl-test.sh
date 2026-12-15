@@ -103,11 +103,13 @@ ulimit -c unlimited
 # The output goes to the job log as it comes, so that a run stopped by
 # the time limit still shows how far it got; a watchdog stops the
 # suite after ${TEST_MINUTES:-90} minutes so that the summary is printed.
-gmake test HARNESS_JOBS=4 ${tests:+TESTS="$tests" V=1} > ../test.log 2>&1 &
+case $tests in -*) v= ;; *) v=1 ;; esac
+gmake test HARNESS_JOBS=4 ${tests:+TESTS="$tests"} ${tests:+${v:+V=1}} > ../test.log 2>&1 &
 tpid=$!
-# Selected tests get 15 minutes, and a hang is looked at before the kill.
+# A hang is looked at before the kill.
 minutes=${TEST_MINUTES:-90}
-[ -z "$tests" ] || minutes=15
+# Selected tests get 15 minutes, unless all but some are selected.
+case $tests in ''|-*) ;; *) minutes=15 ;; esac
 ( sleep $((minutes * 60)); echo "WATCHDOG: stopping make test"; \
   [ ! -f /var/tmp/hang-diag.sh ] || sh /var/tmp/hang-diag.sh; \
   pkill -TERM -P $tpid; sleep 5; kill $tpid ) >> ../test.log 2>&1 &
@@ -119,7 +121,7 @@ rc=$?
 kill $wpid $tailpid 2>/dev/null
 sleep 1
 # tail -f can drop output; print the whole log for a selected run.
-[ -z "$tests" ] || { echo "=== test.log"; cat ../test.log; }
+case $tests in ''|-*) ;; *) echo "=== test.log"; cat ../test.log ;; esac
 echo "=== summary"
 grep -E '^(Files=|Result:)' ../test.log
 grep WATCHDOG ../test.log

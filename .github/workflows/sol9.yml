@@ -36,7 +36,7 @@ env:
 jobs:
   run:
     runs-on: ubuntu-24.04
-    timeout-minutes: 150
+    timeout-minutes: 220
     steps:
       - uses: actions/checkout@v4
       - name: Restore media
@@ -69,6 +69,19 @@ jobs:
         with:
           path: vm9/tools.qcow2
           key: sol9-tools-v1
+      - name: Restore pkgsrc layers
+        uses: actions/cache/restore@v4
+        with:
+          path: vm9/pkgsrc.qcow2
+          key: sol9-pkgsrc-v1
+      - name: Restore unfinished layer
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            vm9/wip.qcow2
+            vm9/wip.stage
+          key: sol9-wip-${{ github.run_id }}
+          restore-keys: sol9-wip-
       - name: Install tools
         run: |
           sudo apt-get -qq update
@@ -102,6 +115,22 @@ jobs:
         with:
           path: vm9/tools.qcow2
           key: sol9-tools-v1
+      - name: Save pkgsrc layer
+        if: always() && hashFiles('vm9/pkgsrc.qcow2') != ''
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: vm9/pkgsrc.qcow2
+          key: sol9-pkgsrc-v1
+      - name: Save unfinished layer
+        if: always() && hashFiles('vm9/wip.qcow2') != ''
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            vm9/wip.qcow2
+            vm9/wip.stage
+          key: sol9-wip-${{ github.run_id }}
       - name: Upload out
         if: always()
         uses: actions/upload-artifact@v4

@@ -30,6 +30,6 @@ vm_scp "$1" /var/tmp/job.sh
 vm_scp guest/hang-diag.sh /var/tmp/hang-diag.sh
 vm_scp guest/sol9-prebuild.sh /var/tmp/pre-build.sh
 rc=0
-vm_ssh "/usr/xpg4/bin/sh /var/tmp/job.sh ${2:-}" || rc=$?
+vm_ssh "TEST_MINUTES=${TEST_MINUTES:-90} /usr/xpg4/bin/sh /var/tmp/job.sh ${2:-} ${3:-}" || rc=$?
 vm_shutdown
 exit $rc
