@@ -22,7 +22,11 @@ rm -f /var/tmp/pkgsrc.tar.gz
 if [ ! -x /usr/pkg/bin/bmake ]; then
 	cd /usr/pkgsrc/bootstrap
 	rm -rf /var/tmp/bootstrap-work
-	env CC='/opt/csw/bin/gcc-4.6 -std=gnu99' ./bootstrap --prefix /usr/pkg \
+	# libarchive (in pkg_install) calls strtoimax unconditionally in
+	# archive_write_set_format_7zip.c and archive_write_add_filter_zstd.c;
+	# Solaris 9's libc has none, though <inttypes.h> declares it.
+	# intmax_t is long long here, so strtoll is the same function.
+	env CC='/opt/csw/bin/gcc-4.6 -std=gnu99 -Dstrtoimax=strtoll -Dstrtoumax=strtoull' ./bootstrap --prefix /usr/pkg \
 		--abi=32 --make-jobs 4 --workdir /var/tmp/bootstrap-work \
 		> /var/tmp/bootstrap.log 2>&1
 	rc=$?
