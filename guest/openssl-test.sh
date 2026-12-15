@@ -37,6 +37,8 @@ esac
 # Like pkgsrc's do-configure, leave CC unset so the target's "gcc" is used.
 unset CC
 CFLAGS='-O2'
+# gcc 4 (OpenCSW's 4.6 on Solaris 9) defaults to gnu89; OpenSSL needs C99.
+case $(gcc -dumpversion) in 4.*) CFLAGS="$CFLAGS -std=gnu99" ;; esac
 export CPPFLAGS LDFLAGS CFLAGS
 
 uname -a
