@@ -33,6 +33,9 @@ else
 	qemu-img create -q -f qcow2 -b $under -F qcow2 vm9/disk.qcow2
 fi
 echo $stage > vm9/wip.stage
+# The guest fetches distfiles through this, at 10.0.2.2:3128 (slirp).
+python3 ci/sol9/fetch-proxy.py 3128 2> out/proxy.log &
+proxypid=$!
 VM_LOG=$PWD/out/console.log
 vm_qemu
 vm_wait_ssh 15 || exit 1
@@ -50,6 +53,9 @@ wait $tpid
 kill $wpid 2>/dev/null
 grep -q '^stage done' out/$stage.log || rc=1
 vm_shutdown
+kill $proxypid 2>/dev/null
+grep -c ' 200 ' out/proxy.log | sed 's/^/distfiles passed by the proxy: /'
+grep -v ' 200 ' out/proxy.log | tail -5
 if [ $rc -eq 0 ]; then
 	mv vm9/disk.qcow2 vm9/$out
 	case $stage in boot) ;; *) touch vm9/stage-new ;; esac

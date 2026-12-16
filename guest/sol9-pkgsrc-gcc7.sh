@@ -9,6 +9,13 @@ export PATH
 grep -q '^MAKE_JOBS' /usr/pkg/etc/mk.conf ||
 	echo "MAKE_JOBS=	$(/usr/sbin/psrinfo | wc -l | tr -d ' ')" >> /usr/pkg/etc/mk.conf
 gcc --version | head -1
+# Fetch through the runner's proxy (ci/sol9/fetch-proxy.py): the cdn
+# now sends http on to https, which this wget cannot speak.
+if ! grep http_proxy /usr/pkg/etc/mk.conf >/dev/null; then
+	sed 's|^FETCH_BEFORE_ARGS=.*|FETCH_BEFORE_ARGS=	-q -e use_proxy=yes -e http_proxy=http://10.0.2.2:3128/|' \
+		/usr/pkg/etc/mk.conf > /var/tmp/mk.conf && cp /var/tmp/mk.conf /usr/pkg/etc/mk.conf
+fi
+grep FETCH_BEFORE /usr/pkg/etc/mk.conf
 
 # pkgsrc's cwrappers turn every -Wl,-R into -Wl,-rpath, (normalise-cc.c)
 # and never back, and Solaris 9's ld (5.9-1.276) does not know -rpath:
