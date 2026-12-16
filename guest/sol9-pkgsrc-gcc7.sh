@@ -2,6 +2,7 @@
 # Solaris 9 guest: build lang/gcc7 with the bootstrap compiler
 # (OpenCSW's gcc 4.6.3, found as gcc in PATH).  gcc 4.6 cannot build a
 # gcc of 10 or later (they need C++11), so gcc 7 is the first step.
+# pkgs: lang/gcc7
 set -u
 PATH=/usr/pkg/bin:/usr/pkg/sbin:/opt/csw/bin:/usr/xpg4/bin:/usr/ccs/bin:/usr/bin:/usr/sbin:/bin
 export PATH
@@ -16,18 +17,6 @@ if ! grep http_proxy /usr/pkg/etc/mk.conf >/dev/null; then
 		/usr/pkg/etc/mk.conf > /var/tmp/mk.conf && cp /var/tmp/mk.conf /usr/pkg/etc/mk.conf
 fi
 grep FETCH_BEFORE /usr/pkg/etc/mk.conf
-# Earlier runs could not fetch gcc-7.5.0.tar.xz though the proxy served
-# it; look at wget by hand once.
-if [ ! -f /usr/pkgsrc/distfiles/gcc-7.5.0.tar.xz ]; then
-	mkdir -p /usr/pkgsrc/distfiles
-	cd /usr/pkgsrc/distfiles
-	/opt/csw/bin/wget -e use_proxy=yes -e http_proxy=http://10.0.2.2:3128/ \
-		-O gcc-7.5.0.tar.xz http://cdn.NetBSD.org/pub/pkgsrc/distfiles/gcc-7.5.0.tar.xz 2>&1 |
-		grep -v '\.\.\.\.\.\.\.\.\.\.' | tail -8
-	ls -l gcc-7.5.0.tar.xz; df -k /usr/pkgsrc/distfiles
-	/usr/pkg/bin/digest sha512 gcc-7.5.0.tar.xz
-	grep 'gcc-7.5.0.tar.xz' /usr/pkgsrc/lang/gcc7/distinfo
-fi
 
 # pkgsrc's cwrappers turn every -Wl,-R into -Wl,-rpath, (normalise-cc.c)
 # and never back, and Solaris 9's ld (5.9-1.276) does not know -rpath:

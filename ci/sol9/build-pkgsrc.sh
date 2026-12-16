@@ -43,6 +43,32 @@ for f in fetch/*; do
 	[ ! -f "$f" ] || vm_scp "$f" "/var/tmp/${f#fetch/}"
 done
 vm_scp guest/sol9-pkgsrc-$stage.sh /var/tmp/stage.sh
+# Hand in the distfiles of the packages the stage script names on its
+# "# pkgs:" line.  The guest's own fetches through slirp crawl (73 KB/s)
+# and break off; scp does not.  pkgsrc still checks them with distinfo.
+pkgs=$(sed -n 's/^# pkgs: //p' guest/sol9-pkgsrc-$stage.sh)
+if [ -n "$pkgs" ]; then
+	for p in $pkgs; do
+		vm_ssh "PATH=/usr/pkg/bin:/usr/pkg/sbin:/usr/bin:/bin; cd /usr/pkgsrc/$p && bmake fetch-list"
+	done > out/fetch-list.sh 2>&1
+	have=$(vm_ssh 'cd /usr/pkgsrc/distfiles 2>/dev/null && find . -type f' | sed 's|^\./||')
+	rm -rf fetch/distfiles && mkdir -p fetch/distfiles
+	n=0
+	for u in $(grep -o 'http://cdn.NetBSD.org/pub/pkgsrc/distfiles/[^ "'"'"';)]*' out/fetch-list.sh | sort -u); do
+		rel=${u#http://cdn.NetBSD.org/pub/pkgsrc/distfiles/}
+		printf '%s\n' "$have" | grep -qxF "$rel" && continue
+		mkdir -p "fetch/distfiles/$(dirname "$rel")"
+		command curl -fsSL --retry 3 -o "fetch/distfiles/$rel" "https://cdn.NetBSD.org/pub/pkgsrc/distfiles/$rel" &&
+			n=$((n + 1)) || rm -f "fetch/distfiles/$rel"
+	done
+	echo "$n distfiles fetched on the runner"; [ $n -gt 0 ] || head -30 out/fetch-list.sh
+	if [ $n -gt 0 ]; then
+		(cd fetch/distfiles && tar cf ../distfiles.tar .)
+		vm_scp fetch/distfiles.tar /var/tmp/distfiles.tar
+		vm_ssh 'mkdir -p /usr/pkgsrc/distfiles && cd /usr/pkgsrc/distfiles && tar xf /var/tmp/distfiles.tar && rm /var/tmp/distfiles.tar'
+	fi
+	rm -rf fetch/distfiles fetch/distfiles.tar
+fi
 rc=0
 # A time limit below the job's, so that what was done is kept.
 vm_ssh "/usr/xpg4/bin/sh /var/tmp/stage.sh" 2>&1 | tee out/$stage.log &
