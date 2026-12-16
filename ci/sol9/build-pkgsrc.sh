@@ -53,13 +53,13 @@ if [ -n "$pkgs" ]; then
 	done > out/fetch-list.sh 2>&1
 	rm -rf fetch/distfiles && mkdir -p fetch/distfiles
 	n=0
-	for u in $(grep -o 'http://cdn.NetBSD.org/pub/pkgsrc/distfiles/[^ "'"'"';)]*' out/fetch-list.sh | sort -u); do
-		rel=${u#http://cdn.NetBSD.org/pub/pkgsrc/distfiles/}
+	# Each file appears as: cd /usr/pkgsrc/distfiles/SUBDIR && { [ -f NAME ...
+	for rel in $(sed -n 's|^cd /usr/pkgsrc/distfiles/\([^ ]*\) && { \[ -f \([^ ]*\) .*|\1\2|p' out/fetch-list.sh | sort -u); do
 		# Every one, even if the guest has it: a broken-off fetch
 		# leaves a short file behind that pkgsrc would not replace.
 		mkdir -p "fetch/distfiles/$(dirname "$rel")"
 		command curl -fsSL --retry 3 -o "fetch/distfiles/$rel" "https://cdn.NetBSD.org/pub/pkgsrc/distfiles/$rel" &&
-			n=$((n + 1)) || rm -f "fetch/distfiles/$rel"
+			n=$((n + 1)) || { echo "cannot fetch $rel"; rm -f "fetch/distfiles/$rel"; }
 	done
 	echo "$n distfiles fetched on the runner"; [ $n -gt 0 ] || head -30 out/fetch-list.sh
 	if [ $n -gt 0 ]; then
