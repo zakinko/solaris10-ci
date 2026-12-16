@@ -63,9 +63,16 @@ if [ -n "$pkgs" ]; then
 	done
 	echo "$n distfiles fetched on the runner"; [ $n -gt 0 ] || head -30 out/fetch-list.sh
 	if [ $n -gt 0 ]; then
-		(cd fetch/distfiles && tar cf ../distfiles.tar .)
+		(cd fetch/distfiles && tar --format=ustar -cf ../distfiles.tar . &&
+			find . -type f -exec sha256sum {} +) > out/distfiles.sha256
+		ls -l fetch/distfiles.tar
 		vm_scp fetch/distfiles.tar /var/tmp/distfiles.tar
-		vm_ssh 'mkdir -p /usr/pkgsrc/distfiles && cd /usr/pkgsrc/distfiles && tar xf /var/tmp/distfiles.tar && rm /var/tmp/distfiles.tar'
+		vm_ssh 'ls -l /var/tmp/distfiles.tar; mkdir -p /usr/pkgsrc/distfiles && cd /usr/pkgsrc/distfiles && tar xf /var/tmp/distfiles.tar && rm /var/tmp/distfiles.tar && echo extracted'
+		# The guest's own digest of what arrived, against the runner's.
+		while read sum f; do
+			g=$(vm_ssh "/usr/pkg/bin/digest sha256 /usr/pkgsrc/distfiles/$f" | sed 's/.* = //')
+			[ "$g" = "$sum" ] || echo "MISMATCH in the guest: $f ($g)"
+		done < out/distfiles.sha256
 	fi
 	rm -rf fetch/distfiles fetch/distfiles.tar
 fi
