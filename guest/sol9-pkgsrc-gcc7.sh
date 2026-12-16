@@ -19,9 +19,12 @@ for p in lang/gcc7; do
 		for c in $(ls -t $(find /var/tmp/pkgsrc-work -name config.log) 2>/dev/null | head -1); do
 			echo "=== $c"; ggrep -n -B5 -A40 'checking whether the C compiler works' $c | tail -60
 		done
-		for w in $(find /var/tmp/pkgsrc-work -name wrapper.log | head -1); do
-			echo "=== $w"; tail -30 $w
+		for w in $(ls -t $(find /var/tmp/pkgsrc-work -name .work.log) 2>/dev/null | head -1); do
+			echo "=== $w"; ggrep -n -A3 'conftest' $w | tail -40
 		done
+		echo 'int main(void){return 0;}' > /var/tmp/t.c
+		echo "--- gcc -v link with -Wl,-R/usr/pkg/lib, outside the wrappers"
+		gcc -v -O2 -Wl,-R/usr/pkg/lib -o /var/tmp/t /var/tmp/t.c 2>&1 | tail -6
 		exit 1
 	fi
 	tail -5 /var/tmp/build-${p##*/}.log
