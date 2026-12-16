@@ -9,6 +9,50 @@ export PATH
 grep -q '^MAKE_JOBS' /usr/pkg/etc/mk.conf ||
 	echo "MAKE_JOBS=	$(/usr/sbin/psrinfo | wc -l | tr -d ' ')" >> /usr/pkg/etc/mk.conf
 gcc --version | head -1
+
+# pkgsrc's cwrappers turn every -Wl,-R into -Wl,-rpath, (normalise-cc.c)
+# and never back, and Solaris 9's ld (5.9-1.276) does not know -rpath:
+# it reads the letters as options ("option -dn and -P are
+# incompatible"), so no configure test can link.  Put a shim in front
+# of ld that passes -rpath DIR on as -R DIR.
+if [ ! -f /usr/ccs/bin/ld.real ]; then
+	cat > /var/tmp/ldshim.c <<'C'
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+int
+main(int argc, char **argv)
+{
+	char **a = malloc((argc + 1) * sizeof(*a));
+	int i, n = 0;
+
+	a[n++] = "/usr/ccs/bin/ld.real";
+	for (i = 1; i < argc; i++) {
+		if ((strcmp(argv[i], "-rpath") == 0 ||
+		    strcmp(argv[i], "--rpath") == 0) && i + 1 < argc) {
+			a[n++] = "-R";
+			a[n++] = argv[++i];
+		} else if (strncmp(argv[i], "-rpath=", 7) == 0 ||
+		    strncmp(argv[i], "--rpath=", 8) == 0) {
+			a[n++] = "-R";
+			a[n++] = strchr(argv[i], '=') + 1;
+		} else
+			a[n++] = argv[i];
+	}
+	a[n] = NULL;
+	execv(a[0], a);
+	return 127;
+}
+C
+	gcc -O2 -o /var/tmp/ldshim /var/tmp/ldshim.c || exit 1
+	mv /usr/ccs/bin/ld /usr/ccs/bin/ld.real &&
+		cp /var/tmp/ldshim /usr/ccs/bin/ld && chmod 755 /usr/ccs/bin/ld || exit 1
+	rm -f /var/tmp/ldshim /var/tmp/ldshim.c
+fi
+echo 'int main(void){return 0;}' > /var/tmp/t.c
+gcc -O2 -Wl,-rpath,/usr/pkg/lib -o /var/tmp/t /var/tmp/t.c && /var/tmp/t &&
+	dump -Lv /var/tmp/t | grep -i rpath && echo "the ld shim works"
+rm -f /var/tmp/t /var/tmp/t.c
 for p in lang/gcc7; do
 	echo "=== $p $(date)"
 	cd /usr/pkgsrc/$p || exit 1
@@ -32,5 +76,49 @@ for p in lang/gcc7; do
 done
 rm -rf /var/tmp/pkgsrc-work /usr/pkgsrc/distfiles/*
 /usr/pkg/gcc7/bin/gcc --version | head -1
+
+# pkgsrc's cwrappers turn every -Wl,-R into -Wl,-rpath, (normalise-cc.c)
+# and never back, and Solaris 9's ld (5.9-1.276) does not know -rpath:
+# it reads the letters as options ("option -dn and -P are
+# incompatible"), so no configure test can link.  Put a shim in front
+# of ld that passes -rpath DIR on as -R DIR.
+if [ ! -f /usr/ccs/bin/ld.real ]; then
+	cat > /var/tmp/ldshim.c <<'C'
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+int
+main(int argc, char **argv)
+{
+	char **a = malloc((argc + 1) * sizeof(*a));
+	int i, n = 0;
+
+	a[n++] = "/usr/ccs/bin/ld.real";
+	for (i = 1; i < argc; i++) {
+		if ((strcmp(argv[i], "-rpath") == 0 ||
+		    strcmp(argv[i], "--rpath") == 0) && i + 1 < argc) {
+			a[n++] = "-R";
+			a[n++] = argv[++i];
+		} else if (strncmp(argv[i], "-rpath=", 7) == 0 ||
+		    strncmp(argv[i], "--rpath=", 8) == 0) {
+			a[n++] = "-R";
+			a[n++] = strchr(argv[i], '=') + 1;
+		} else
+			a[n++] = argv[i];
+	}
+	a[n] = NULL;
+	execv(a[0], a);
+	return 127;
+}
+C
+	gcc -O2 -o /var/tmp/ldshim /var/tmp/ldshim.c || exit 1
+	mv /usr/ccs/bin/ld /usr/ccs/bin/ld.real &&
+		cp /var/tmp/ldshim /usr/ccs/bin/ld && chmod 755 /usr/ccs/bin/ld || exit 1
+	rm -f /var/tmp/ldshim /var/tmp/ldshim.c
+fi
+echo 'int main(void){return 0;}' > /var/tmp/t.c
+gcc -O2 -Wl,-rpath,/usr/pkg/lib -o /var/tmp/t /var/tmp/t.c && /var/tmp/t &&
+	dump -Lv /var/tmp/t | grep -i rpath && echo "the ld shim works"
+rm -f /var/tmp/t /var/tmp/t.c
 pkg_info | wc -l
 echo stage done
