@@ -49,14 +49,14 @@ vm_scp guest/sol9-pkgsrc-$stage.sh /var/tmp/stage.sh
 pkgs=$(sed -n 's/^# pkgs: //p' guest/sol9-pkgsrc-$stage.sh)
 if [ -n "$pkgs" ]; then
 	for p in $pkgs; do
-		vm_ssh "PATH=/usr/pkg/bin:/usr/pkg/sbin:/usr/bin:/bin; cd /usr/pkgsrc/$p && bmake fetch-list"
+		vm_ssh "PATH=/usr/pkg/bin:/usr/pkg/sbin:/usr/bin:/bin; export PATH; cd /usr/pkgsrc/$p && bmake fetch-list"
 	done > out/fetch-list.sh 2>&1
-	have=$(vm_ssh 'cd /usr/pkgsrc/distfiles 2>/dev/null && find . -type f' | sed 's|^\./||')
 	rm -rf fetch/distfiles && mkdir -p fetch/distfiles
 	n=0
 	for u in $(grep -o 'http://cdn.NetBSD.org/pub/pkgsrc/distfiles/[^ "'"'"';)]*' out/fetch-list.sh | sort -u); do
 		rel=${u#http://cdn.NetBSD.org/pub/pkgsrc/distfiles/}
-		printf '%s\n' "$have" | grep -qxF "$rel" && continue
+		# Every one, even if the guest has it: a broken-off fetch
+		# leaves a short file behind that pkgsrc would not replace.
 		mkdir -p "fetch/distfiles/$(dirname "$rel")"
 		command curl -fsSL --retry 3 -o "fetch/distfiles/$rel" "https://cdn.NetBSD.org/pub/pkgsrc/distfiles/$rel" &&
 			n=$((n + 1)) || rm -f "fetch/distfiles/$rel"
