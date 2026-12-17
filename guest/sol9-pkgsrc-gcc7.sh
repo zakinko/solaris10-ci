@@ -3,10 +3,21 @@
 # (OpenCSW's gcc 4.6.3, found as gcc in PATH).  gcc 4.6 cannot build a
 # gcc of 10 or later (they need C++11), so gcc 7 is the first step.
 # pkgs: archivers/bzip2 lang/gcc7
+# csw: gcc4g++
 set -u
 PATH=/usr/pkg/bin:/usr/pkg/sbin:/opt/csw/bin:/usr/xpg4/bin:/usr/ccs/bin:/usr/bin:/usr/sbin:/bin
 export PATH
 /usr/sbin/psrinfo | wc -l
+# gcc 7 is written in C++, so it needs OpenCSW's g++ 4.6.3 as well.
+if [ -f /var/tmp/csw.tar ]; then
+	(cd / && tar xf /var/tmp/csw.tar) && rm -f /var/tmp/csw.tar
+fi
+[ -x /opt/csw/bin/g++ ] || [ ! -x /opt/csw/bin/g++-4.6 ] ||
+	ln -s g++-4.6 /opt/csw/bin/g++
+g++ --version | head -1 || exit 1
+[ -f /var/tmp/gcc7-cxx ] ||
+	{ (cd /usr/pkgsrc/lang/gcc7 && bmake clean >/dev/null 2>&1)
+	  touch /var/tmp/gcc7-cxx; }
 grep -q '^MAKE_JOBS' /usr/pkg/etc/mk.conf ||
 	echo "MAKE_JOBS=	$(/usr/sbin/psrinfo | wc -l | tr -d ' ')" >> /usr/pkg/etc/mk.conf
 gcc --version | head -1

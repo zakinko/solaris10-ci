@@ -24,6 +24,9 @@ boot)
 	;;
 *)
 	out=stage-$stage.qcow2
+	# OpenCSW packages a stage needs, named on its "# csw:" line.
+	csw=$(sed -n 's/^# csw: //p' guest/sol9-pkgsrc-$stage.sh)
+	[ -z "$csw" ] || sh ci/sol9/csw-fetch.sh $csw || exit 1
 	;;
 esac
 if [ -f vm9/wip.qcow2 ] && [ "$(cat vm9/wip.stage 2>/dev/null)" = "$stage" ]; then
