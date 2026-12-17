@@ -49,7 +49,14 @@ vm_scp guest/sol9-pkgsrc-$stage.sh /var/tmp/stage.sh
 pkgs=$(sed -n 's/^# pkgs: //p' guest/sol9-pkgsrc-$stage.sh)
 if [ -n "$pkgs" ]; then
 	for p in $pkgs; do
-		vm_ssh "PATH=/usr/pkg/bin:/usr/pkg/sbin:/usr/bin:/bin; export PATH; cd /usr/pkgsrc/$p && bmake fetch-list"
+		# A file a broken fetch left behind counts as present to
+		# fetch-list, so drop the ones that do not match distinfo.
+		vm_ssh "PATH=/usr/pkg/bin:/usr/pkg/sbin:/usr/bin:/bin; export PATH; cd /usr/pkgsrc/$p &&
+			sed -n 's/^SHA512 (\\(.*\\)) = \\(.*\\)/\\1 \\2/p' distinfo | while read f h; do
+				[ -f ../../distfiles/\$f ] || continue
+				[ \"\`digest sha512 ../../distfiles/\$f | sed 's/.* = //'\`\" = \"\$h\" ] ||
+					{ echo \"# stale \$f\" >&2; rm -f ../../distfiles/\$f; }
+			done; bmake fetch-list"
 	done > out/fetch-list.sh 2>&1
 	rm -rf fetch/distfiles && mkdir -p fetch/distfiles
 	n=0
