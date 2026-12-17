@@ -29,6 +29,17 @@ grep -q 'Dstrtoimax' /usr/pkg/etc/mk.conf || cat >> /usr/pkg/etc/mk.conf <<'MK'
 CPPFLAGS+=	-Dstrtoimax=strtoll -Dstrtoumax=strtoull
 .endif
 MK
+# perl's Configure builds its signal table with awk printf "%d".
+# xpg4 awk passes that to libc as %jd, which Solaris 9's printf does not
+# know, so SIG_NUM came out as the letters "jd".  nawk does not.
+for a in /usr/xpg4/bin/awk /usr/bin/nawk; do
+	echo "$a: `$a 'BEGIN { printf "%d\n", 15 }'`"
+done
+grep -q '^TOOLS_PLATFORM.awk' /usr/pkg/etc/mk.conf ||
+	echo 'TOOLS_PLATFORM.awk=	/usr/bin/nawk' >> /usr/pkg/etc/mk.conf
+[ -f /var/tmp/perl-reset ] ||
+	{ (cd /usr/pkgsrc/lang/perl5 && bmake clean >/dev/null 2>&1)
+	  touch /var/tmp/perl-reset; }
 # A work directory configured before these keeps the old settings.
 [ -f /var/tmp/bsdtar-reset2 ] ||
 	{ (cd /usr/pkgsrc/archivers/bsdtar && bmake clean >/dev/null 2>&1)
