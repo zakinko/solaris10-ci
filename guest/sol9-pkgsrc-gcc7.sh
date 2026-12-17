@@ -87,6 +87,11 @@ for p in lang/gcc7; do
 			echo "=== perl signal table"
 			ggrep -E "^(awk|sig_num|sig_num_init|sig_count|sig_size|printf|cc)=" $d/config.sh | cut -c1-300
 			ggrep -n "SIG_NUM" $d/config.h | cut -c1-300
+			cat /var/tmp/pkgsrc-work/lang/perl5/work/.tools/bin/awk
+			ggrep -n awk /usr/pkg/etc/mk.conf
+			for a in /usr/pkg/bin/nawk /usr/pkg/bin/awk; do
+				[ -x $a ] && echo "$a: `$a 'BEGIN { printf "%d\n", 15 }'`"
+			done
 		done
 		grep -n -E 'error|Error|\*\*\*|undefined|Undefined' /var/tmp/build-${p##*/}.log | tail -40
 		tail -60 /var/tmp/build-${p##*/}.log
