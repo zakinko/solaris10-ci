@@ -29,6 +29,18 @@ grep -q 'Dstrtoimax' /usr/pkg/etc/mk.conf || cat >> /usr/pkg/etc/mk.conf <<'MK'
 CPPFLAGS+=	-Dstrtoimax=strtoll -Dstrtoumax=strtoull
 .endif
 MK
+# The bootstrap's nawk (onetrue awk, /usr/pkg/bin/nawk) hands %d to
+# libc as %jd, which Solaris 9's printf does not know: printf "%d"
+# prints "jd", and perl's Configure wrote its signal table that way.
+# xpg4 awk prints numbers correctly.
+for a in /usr/pkg/bin/nawk /usr/xpg4/bin/awk; do
+	echo "$a: `$a 'BEGIN { printf "%d\n", 15 }'`"
+done
+grep -q '^TOOLS_PLATFORM.awk' /usr/pkg/etc/mk.conf ||
+	echo 'TOOLS_PLATFORM.awk=	/usr/xpg4/bin/awk' >> /usr/pkg/etc/mk.conf
+[ -f /var/tmp/perl-reset3 ] ||
+	{ (cd /usr/pkgsrc/lang/perl5 && bmake clean >/dev/null 2>&1)
+	  touch /var/tmp/perl-reset3; }
 # A work directory configured before these keeps the old settings.
 [ -f /var/tmp/bsdtar-reset2 ] ||
 	{ (cd /usr/pkgsrc/archivers/bsdtar && bmake clean >/dev/null 2>&1)
@@ -87,7 +99,7 @@ for p in lang/gcc7; do
 			echo "=== perl signal table"
 			ggrep -E "^(awk|sig_num|sig_num_init|sig_count|sig_size|printf|cc)=" $d/config.sh | cut -c1-300
 			ggrep -n "SIG_NUM" $d/config.h | cut -c1-300
-			cat /var/tmp/pkgsrc-work/lang/perl5/work/.tools/bin/awk
+			ls -l /var/tmp/pkgsrc-work/lang/perl5/work/.tools/bin/awk
 			ggrep -n awk /usr/pkg/etc/mk.conf
 			for a in /usr/pkg/bin/nawk /usr/pkg/bin/awk; do
 				[ -x $a ] && echo "$a: `$a 'BEGIN { printf "%d\n", 15 }'`"
