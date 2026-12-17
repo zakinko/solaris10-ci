@@ -36,11 +36,12 @@ MK
 for a in /usr/pkg/bin/nawk /usr/xpg4/bin/awk; do
 	echo "$a: `$a 'BEGIN { printf "%d\n", 15 }'`"
 done
-grep -q '^TOOLS_PLATFORM.awk' /usr/pkg/etc/mk.conf ||
-	echo 'TOOLS_PLATFORM.awk=	/usr/xpg4/bin/awk' >> /usr/pkg/etc/mk.conf
-[ -f /var/tmp/perl-reset3 ] ||
+sed 's|^TOOLS_PLATFORM.awk?=.*|TOOLS_PLATFORM.awk?=		/usr/xpg4/bin/awk|' \
+	/usr/pkg/etc/mk.conf > /var/tmp/mk.conf && cp /var/tmp/mk.conf /usr/pkg/etc/mk.conf
+grep '^TOOLS_PLATFORM.awk' /usr/pkg/etc/mk.conf
+[ -f /var/tmp/perl-reset4 ] ||
 	{ (cd /usr/pkgsrc/lang/perl5 && bmake clean >/dev/null 2>&1)
-	  touch /var/tmp/perl-reset3; }
+	  touch /var/tmp/perl-reset4; }
 # A work directory configured before these keeps the old settings.
 [ -f /var/tmp/bsdtar-reset2 ] ||
 	{ (cd /usr/pkgsrc/archivers/bsdtar && bmake clean >/dev/null 2>&1)
