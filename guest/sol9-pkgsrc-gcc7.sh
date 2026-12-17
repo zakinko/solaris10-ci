@@ -21,8 +21,11 @@ grep FETCH_BEFORE /usr/pkg/etc/mk.conf
 # <stdio.h>, which breaks libarchive (archivers/bsdtar, a tool of
 # lang/gcc7) as it broke the bootstrap; take bzip2 from pkgsrc.
 grep -q 'PREFER_PKGSRC.*bzip2' /usr/pkg/etc/mk.conf ||
-	{ echo 'PREFER_PKGSRC+=	bzip2' >> /usr/pkg/etc/mk.conf
-	  (cd /usr/pkgsrc/archivers/bsdtar && bmake clean >/dev/null 2>&1); }
+	echo 'PREFER_PKGSRC+=	bzip2' >> /usr/pkg/etc/mk.conf
+# A work directory configured before the switch keeps the system header.
+[ -f /var/tmp/bzip2-switched ] ||
+	{ (cd /usr/pkgsrc/archivers/bsdtar && bmake clean >/dev/null 2>&1)
+	  touch /var/tmp/bzip2-switched; }
 
 # pkgsrc's cwrappers turn every -Wl,-R into -Wl,-rpath, (normalise-cc.c)
 # and never back, and Solaris 9's ld (5.9-1.276) does not know -rpath:
