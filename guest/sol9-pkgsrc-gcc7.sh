@@ -29,17 +29,6 @@ grep -q 'Dstrtoimax' /usr/pkg/etc/mk.conf || cat >> /usr/pkg/etc/mk.conf <<'MK'
 CPPFLAGS+=	-Dstrtoimax=strtoll -Dstrtoumax=strtoull
 .endif
 MK
-# perl's Configure builds its signal table with awk printf "%d".
-# xpg4 awk passes that to libc as %jd, which Solaris 9's printf does not
-# know, so SIG_NUM came out as the letters "jd".  nawk does not.
-for a in /usr/xpg4/bin/awk /usr/bin/nawk; do
-	echo "$a: `$a 'BEGIN { printf "%d\n", 15 }'`"
-done
-grep -q '^TOOLS_PLATFORM.awk' /usr/pkg/etc/mk.conf ||
-	echo 'TOOLS_PLATFORM.awk=	/usr/bin/nawk' >> /usr/pkg/etc/mk.conf
-[ -f /var/tmp/perl-reset ] ||
-	{ (cd /usr/pkgsrc/lang/perl5 && bmake clean >/dev/null 2>&1)
-	  touch /var/tmp/perl-reset; }
 # A work directory configured before these keeps the old settings.
 [ -f /var/tmp/bsdtar-reset2 ] ||
 	{ (cd /usr/pkgsrc/archivers/bsdtar && bmake clean >/dev/null 2>&1)
@@ -93,6 +82,12 @@ for p in lang/gcc7; do
 	cd /usr/pkgsrc/$p || exit 1
 	if ! bmake install > /var/tmp/build-${p##*/}.log 2>&1; then
 		echo "FAILED: $p"
+		for d in /var/tmp/pkgsrc-work/lang/perl5/work/perl-*; do
+			[ -f $d/config.sh ] || continue
+			echo "=== perl signal table"
+			ggrep -E "^(awk|sig_num|sig_num_init|sig_count|sig_size|printf|cc)=" $d/config.sh | cut -c1-300
+			ggrep -n "SIG_NUM" $d/config.h | cut -c1-300
+		done
 		grep -n -E 'error|Error|\*\*\*|undefined|Undefined' /var/tmp/build-${p##*/}.log | tail -40
 		tail -60 /var/tmp/build-${p##*/}.log
 		for c in $(ls -t $(find /var/tmp/pkgsrc-work -name config.log) 2>/dev/null | head -1); do
