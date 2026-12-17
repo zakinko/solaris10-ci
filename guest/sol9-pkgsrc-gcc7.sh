@@ -22,10 +22,17 @@ grep FETCH_BEFORE /usr/pkg/etc/mk.conf
 # lang/gcc7) as it broke the bootstrap; take bzip2 from pkgsrc.
 grep -q 'PREFER_PKGSRC.*bzip2' /usr/pkg/etc/mk.conf ||
 	echo 'PREFER_PKGSRC+=	bzip2' >> /usr/pkg/etc/mk.conf
-# A work directory configured before the switch keeps the system header.
-[ -f /var/tmp/bzip2-switched ] ||
+# libarchive calls strtoimax, which Solaris 9 declares in <inttypes.h>
+# but its libc lacks (the bootstrap needed the same).
+grep -q 'Dstrtoimax' /usr/pkg/etc/mk.conf || cat >> /usr/pkg/etc/mk.conf <<'MK'
+.if ${PKGPATH} == "archivers/bsdtar" || ${PKGPATH} == "archivers/libarchive"
+CPPFLAGS+=	-Dstrtoimax=strtoll -Dstrtoumax=strtoull
+.endif
+MK
+# A work directory configured before these keeps the old settings.
+[ -f /var/tmp/bsdtar-reset2 ] ||
 	{ (cd /usr/pkgsrc/archivers/bsdtar && bmake clean >/dev/null 2>&1)
-	  touch /var/tmp/bzip2-switched; }
+	  touch /var/tmp/bsdtar-reset2; }
 
 # pkgsrc's cwrappers turn every -Wl,-R into -Wl,-rpath, (normalise-cc.c)
 # and never back, and Solaris 9's ld (5.9-1.276) does not know -rpath:
