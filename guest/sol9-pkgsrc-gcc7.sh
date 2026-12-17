@@ -44,6 +44,11 @@ grep -q 'perl5.*awk' /usr/pkg/etc/mk.conf || cat >> /usr/pkg/etc/mk.conf <<'MK'
 CONFIGURE_ARGS+=	-Dawk=/usr/xpg4/bin/awk
 .endif
 MK
+# An install broken off by the xpg4 attempt left files in .destdir.
+[ -f /var/tmp/perl-destdir ] ||
+	{ rm -rf /var/tmp/pkgsrc-work/lang/perl5/work/.destdir \
+	      /var/tmp/pkgsrc-work/lang/perl5/work/.install_done
+	  touch /var/tmp/perl-destdir; }
 # A work directory configured before these keeps the old settings.
 [ -f /var/tmp/bsdtar-reset2 ] ||
 	{ (cd /usr/pkgsrc/archivers/bsdtar && bmake clean >/dev/null 2>&1)
