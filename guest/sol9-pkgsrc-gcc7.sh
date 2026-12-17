@@ -32,16 +32,18 @@ MK
 # The bootstrap's nawk (onetrue awk, /usr/pkg/bin/nawk) hands %d to
 # libc as %jd, which Solaris 9's printf does not know: printf "%d"
 # prints "jd", and perl's Configure wrote its signal table that way.
-# xpg4 awk prints numbers correctly.
+# xpg4 awk prints numbers but cannot read pkgsrc's own PLIST regexes,
+# so it is used for lang/perl5 alone.
 for a in /usr/pkg/bin/nawk /usr/xpg4/bin/awk; do
 	echo "$a: `$a 'BEGIN { printf "%d\n", 15 }'`"
 done
-sed 's|^TOOLS_PLATFORM.awk?=.*|TOOLS_PLATFORM.awk?=		/usr/xpg4/bin/awk|' \
+sed 's|^TOOLS_PLATFORM.awk?=.*|TOOLS_PLATFORM.awk?=		/usr/pkg/bin/nawk|' \
 	/usr/pkg/etc/mk.conf > /var/tmp/mk.conf && cp /var/tmp/mk.conf /usr/pkg/etc/mk.conf
-grep '^TOOLS_PLATFORM.awk' /usr/pkg/etc/mk.conf
-[ -f /var/tmp/perl-reset4 ] ||
-	{ (cd /usr/pkgsrc/lang/perl5 && bmake clean >/dev/null 2>&1)
-	  touch /var/tmp/perl-reset4; }
+grep -q 'perl5.*awk' /usr/pkg/etc/mk.conf || cat >> /usr/pkg/etc/mk.conf <<'MK'
+.if ${PKGPATH} == "lang/perl5"	# awk
+CONFIGURE_ARGS+=	-Dawk=/usr/xpg4/bin/awk
+.endif
+MK
 # A work directory configured before these keeps the old settings.
 [ -f /var/tmp/bsdtar-reset2 ] ||
 	{ (cd /usr/pkgsrc/archivers/bsdtar && bmake clean >/dev/null 2>&1)
