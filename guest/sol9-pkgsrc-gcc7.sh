@@ -2,7 +2,7 @@
 # Solaris 9 guest: build lang/gcc7 with the bootstrap compiler
 # (OpenCSW's gcc 4.6.3, found as gcc in PATH).  gcc 4.6 cannot build a
 # gcc of 10 or later (they need C++11), so gcc 7 is the first step.
-# pkgs: lang/gcc7
+# pkgs: archivers/bzip2 lang/gcc7
 set -u
 PATH=/usr/pkg/bin:/usr/pkg/sbin:/opt/csw/bin:/usr/xpg4/bin:/usr/ccs/bin:/usr/bin:/usr/sbin:/bin
 export PATH
@@ -17,6 +17,11 @@ if ! grep http_proxy /usr/pkg/etc/mk.conf >/dev/null; then
 		/usr/pkg/etc/mk.conf > /var/tmp/mk.conf && cp /var/tmp/mk.conf /usr/pkg/etc/mk.conf
 fi
 grep FETCH_BEFORE /usr/pkg/etc/mk.conf
+# Solaris 9's /usr/include/bzlib.h uses FILE without including
+# <stdio.h>, which breaks libarchive (archivers/bsdtar, a tool of
+# lang/gcc7) as it broke the bootstrap; take bzip2 from pkgsrc.
+grep -q 'PREFER_PKGSRC.*bzip2' /usr/pkg/etc/mk.conf ||
+	echo 'PREFER_PKGSRC+=	bzip2' >> /usr/pkg/etc/mk.conf
 
 # pkgsrc's cwrappers turn every -Wl,-R into -Wl,-rpath, (normalise-cc.c)
 # and never back, and Solaris 9's ld (5.9-1.276) does not know -rpath:
