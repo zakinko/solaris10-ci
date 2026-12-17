@@ -42,9 +42,11 @@ proxypid=$!
 VM_LOG=$PWD/out/console.log
 vm_qemu
 vm_wait_ssh 15 || exit 1
+ls -l fetch
 for f in fetch/*; do
-	[ ! -f "$f" ] || vm_scp "$f" "/var/tmp/${f#fetch/}"
+	[ ! -f "$f" ] || vm_scp "$f" "/var/tmp/${f#fetch/}" || exit 1
 done
+echo "copied in"
 vm_scp guest/sol9-pkgsrc-$stage.sh /var/tmp/stage.sh
 # Hand in the distfiles of the packages the stage script names on its
 # "# pkgs:" line.  The guest's own fetches through slirp crawl (73 KB/s)
