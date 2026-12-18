@@ -2,7 +2,7 @@
 # Solaris 9 guest: build security/openssl from pkgsrc-current, then the
 # candidate package (/var/tmp/cand.tar, .github/ci/openssl of the
 # wip-pkgsrc-build branch) in its place, and run the tests of each.
-# pkgs: archivers/bzip2 lang/perl5 security/openssl wip/openssl
+# pkgs: archivers/bzip2 devel/m4 lang/perl5 security/openssl wip/openssl
 set -u
 . /var/tmp/prep.sh || exit 1
 TEST_MINUTES=${TEST_MINUTES:-60}

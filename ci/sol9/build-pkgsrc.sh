@@ -86,15 +86,16 @@ if [ -n "$pkgs" ]; then
 			done; bmake fetch-list"
 	done > out/fetch-list.sh 2>&1
 	rm -rf fetch/distfiles && mkdir -p fetch/distfiles
-	n=0
-	# Each file appears as: cd /usr/pkgsrc/distfiles/SUBDIR && { [ -f NAME ...
-	for rel in $(sed -n 's|^cd /usr/pkgsrc/distfiles/\([^ ]*\) && { \[ -f \([^ ]*\) .*|\1\2|p' out/fetch-list.sh | sort -u); do
-		# Every one, even if the guest has it: a broken-off fetch
-		# leaves a short file behind that pkgsrc would not replace.
-		mkdir -p "fetch/distfiles/$(dirname "$rel")"
-		command curl -fsSL --retry 3 -o "fetch/distfiles/$rel" "https://cdn.NetBSD.org/pub/pkgsrc/distfiles/$rel" &&
-			n=$((n + 1)) || { echo "cannot fetch $rel"; rm -f "fetch/distfiles/$rel"; }
-	done
+	# Run the guest's fetch-list script here, with curl, so that each
+	# file comes from the sites pkgsrc lists for it (the cdn does not
+	# carry every distfile or patch).
+	sed -e "s|/usr/pkgsrc/distfiles/|$PWD/fetch/distfiles/|g" \
+	    -e 's|/opt/csw/bin/wget -q -O|curl -fsSL --retry 2 -o|g' \
+	    -e 's|/usr/pkg/bin/nawk|awk|g' -e 's|/usr/bin/mkdir|mkdir|g' \
+	    out/fetch-list.sh > fetch/fetch-list.sh
+	(PATH=/usr/bin:/bin; sh fetch/fetch-list.sh) 2>&1 | grep 'not fetched' | sort -u
+	rm -f fetch/fetch-list.sh
+	n=$(find fetch/distfiles -type f | wc -l)
 	echo "$n distfiles fetched on the runner"; [ $n -gt 0 ] || head -30 out/fetch-list.sh
 	if [ $n -gt 0 ]; then
 		(cd fetch/distfiles && tar --format=ustar -cf ../distfiles.tar . &&
