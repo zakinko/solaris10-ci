@@ -44,6 +44,8 @@ VM_LOG=$PWD/out/console.log
 vm_qemu
 vm_wait_ssh 15 || exit 1
 ls -l fetch
+# A copy that broke off in an earlier run is still on a resumed disk.
+vm_ssh 'rm -f /var/tmp/csw.tar /var/tmp/csw.tar.gz /var/tmp/distfiles.tar; df -k / /var/tmp'
 for f in fetch/*; do
 	[ ! -f "$f" ] || vm_scp "$f" "/var/tmp/${f#fetch/}" || exit 1
 done
