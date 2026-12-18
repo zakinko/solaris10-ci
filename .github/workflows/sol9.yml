@@ -99,6 +99,7 @@ jobs:
         env:
           SCRIPT: ${{ inputs.script }}
           ARG: ${{ inputs.arg }}
+          MINUTES: ${{ inputs.minutes }}
         run: |
           mkdir -p out
           [ -n "${SCRIPT:-}" ] || . ci/sol9/job

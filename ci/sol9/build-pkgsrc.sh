@@ -12,6 +12,9 @@ set -u
 . ci/sol9/vm9.sh
 chmod 600 vm9/id_rsa
 stage=${1:?stage}
+# The workflow kills this script after MINUTES; stop the stage early
+# enough that the disk is still moved aside and saved for the next run.
+deadline=$(( $(date +%s) + (${MINUTES:-60} - 15) * 60 ))
 under=${2:-pkgsrc.qcow2}
 case $under in pkgsrc.qcow2) ;; *) under=stage-$under.qcow2 ;; esac
 mkdir -p fetch
@@ -95,7 +98,7 @@ rc=0
 # A time limit below the job's, so that what was done is kept.
 vm_ssh "/usr/xpg4/bin/sh /var/tmp/stage.sh" 2>&1 | tee out/$stage.log &
 tpid=$!
-( sleep $(( ${STAGE_MINUTES:-300} * 60 )); echo "STAGE TIME LIMIT"; kill $tpid ) &
+( sleep $(( deadline - $(date +%s) )); echo "STAGE TIME LIMIT"; kill $tpid ) &
 wpid=$!
 wait $tpid
 kill $wpid 2>/dev/null
