@@ -1,12 +1,12 @@
 #!/usr/xpg4/bin/sh
 # Solaris 9 guest: bootstrap pkgsrc-current under /usr/pkg (32-bit)
-# with OpenCSW's gcc 4.6.3.  /var/tmp holds pkgsrc.tar.gz and csw.tar
+# with OpenCSW's gcc 4.6.3.  /var/tmp holds pkgsrc.tar.gz and csw.tar.gz
 # (OpenCSW's wget, for fetching distfiles over http).
 set -u
 PATH=/opt/csw/bin:/usr/xpg4/bin:/usr/ccs/bin:/usr/bin:/usr/sbin:/bin
 export PATH
-if [ -f /var/tmp/csw.tar ]; then
-	(cd / && tar xf /var/tmp/csw.tar) && rm -f /var/tmp/csw.tar
+if [ -f /var/tmp/csw.tar.gz ]; then
+	(cd / && gzip -dc /var/tmp/csw.tar.gz | tar xf -) && rm -f /var/tmp/csw.tar.gz
 fi
 wget --version | head -1
 /usr/sbin/psrinfo

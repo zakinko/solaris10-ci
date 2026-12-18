@@ -9,8 +9,8 @@ PATH=/usr/pkg/bin:/usr/pkg/sbin:/opt/csw/bin:/usr/xpg4/bin:/usr/ccs/bin:/usr/bin
 export PATH
 /usr/sbin/psrinfo | wc -l
 # gcc 7 is written in C++, so it needs OpenCSW's g++ 4.6.3 as well.
-if [ -f /var/tmp/csw.tar ]; then
-	(cd / && tar xf /var/tmp/csw.tar) && rm -f /var/tmp/csw.tar
+if [ -f /var/tmp/csw.tar.gz ]; then
+	(cd / && gzip -dc /var/tmp/csw.tar.gz | tar xf -) && rm -f /var/tmp/csw.tar.gz
 fi
 [ -x /opt/csw/bin/g++ ] || [ ! -x /opt/csw/bin/g++-4.6 ] ||
 	ln -s g++-4.6 /opt/csw/bin/g++

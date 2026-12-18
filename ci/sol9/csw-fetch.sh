@@ -27,6 +27,13 @@ cat /etc/ssl/certs/ca-certificates.crt fetch/yr.pem fetch/yr1.pem > fetch/ca.pem
 rm -f fetch/yr*.der fetch/yr*.pem
 curl -fsSL --retry 3 --cacert fetch/ca.pem -o fetch/catalog $CSW/catalog || exit 1
 python3 ci/sol9/csw-resolve.py fetch/catalog "$@" > fetch/csw/ORDER || exit 1
+# CSW_HAVE names packages the image already has (with what they pull
+# in); leave those out, or the tar runs to hundreds of megabytes.
+if [ -n "${CSW_HAVE:-}" ]; then
+	python3 ci/sol9/csw-resolve.py fetch/catalog $CSW_HAVE > fetch/csw/HAVE || exit 1
+	grep -vxF -f fetch/csw/HAVE fetch/csw/ORDER > fetch/csw/NEW
+	mv fetch/csw/NEW fetch/csw/ORDER
+fi
 while read f; do
 	curl -fsSL --retry 3 --cacert fetch/ca.pem -o "fetch/csw/$f" \
 		"$CSW/$(printf %s "$f" | sed 's/,/%2c/g; s/=/%3d/g; s/+/%2b/g')" ||
@@ -40,5 +47,6 @@ echo "$(wc -l < fetch/csw/ORDER) OpenCSW packages"
 # lay their files out here and carry them in as one tar of /opt/csw.
 rm -rf fetch/root
 (cd fetch/csw && python3 ../../ci/sol9/csw-extract.py ../root $(cat ORDER)) > out/csw-installed.txt || exit 1
-(cd fetch/root && tar --format=ustar --owner=0 --group=0 -cf ../csw.tar opt) || exit 1
+(cd fetch/root && tar --format=ustar --owner=0 --group=0 -cf - opt | gzip -9 > ../csw.tar.gz) || exit 1
+ls -l fetch/csw.tar.gz
 rm -rf fetch/root fetch/csw fetch/catalog fetch/ca.pem
