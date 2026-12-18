@@ -25,6 +25,17 @@ boot)
 	sh ci/sol9/csw-fetch.sh wget || exit 1
 	under=tools.qcow2 out=pkgsrc.qcow2
 	;;
+openssl)
+	# The candidate package: .github/ci/openssl of the wip-pkgsrc-build
+	# branch of zakinko/openssl.
+	rm -rf fetch/cand && git clone -q --depth 1 --filter=blob:none --sparse \
+		-b wip-pkgsrc-build https://github.com/zakinko/openssl fetch/cand || exit 1
+	git -C fetch/cand sparse-checkout set .github/ci/openssl || exit 1
+	git -C fetch/cand log -1 --format='candidate %H %s'
+	(cd fetch/cand/.github/ci && tar --format=ustar -cf ../../../cand.tar openssl) || exit 1
+	rm -rf fetch/cand
+	out=stage-$stage.qcow2
+	;;
 *)
 	out=stage-$stage.qcow2
 	# OpenCSW packages a stage needs, named on its "# csw:" line.
@@ -54,6 +65,11 @@ for f in fetch/*; do
 done
 echo "copied in"
 vm_scp guest/sol9-pkgsrc-$stage.sh /var/tmp/stage.sh
+vm_scp guest/sol9-pkgsrc-prep.sh /var/tmp/prep.sh
+vm_scp guest/sol9-prebuild.sh /var/tmp/pre-build.sh
+if [ -f fetch/cand.tar ]; then
+	vm_ssh 'mkdir -p /usr/pkgsrc/wip && cd /usr/pkgsrc/wip && rm -rf openssl && tar xf /var/tmp/cand.tar && rm /var/tmp/cand.tar && ls openssl'
+fi
 # Hand in the distfiles of the packages the stage script names on its
 # "# pkgs:" line.  The guest's own fetches through slirp crawl (73 KB/s)
 # and break off; scp does not.  pkgsrc still checks them with distinfo.
