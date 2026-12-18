@@ -32,6 +32,14 @@ CONFIGURE_ARGS+=	-Dawk=/usr/xpg4/bin/awk
 .endif
 MK
 
+# gcc 4.6 defaults to gnu89, and OpenSSL is C99 (loop declarations in
+# crypto/conf/conf_ssl.c) without the package saying so.
+grep -q 'openssl.*C99' /usr/pkg/etc/mk.conf || cat >> /usr/pkg/etc/mk.conf <<'MK'
+.if ${PKGPATH} == "security/openssl" || ${PKGPATH} == "wip/openssl"	# C99
+FORCE_C_STD=	gnu99
+.endif
+MK
+
 # pkgsrc's cwrappers turn every -Wl,-R into -Wl,-rpath, (normalise-cc.c)
 # and never back, and Solaris 9's ld (5.9-1.276) does not know -rpath:
 # it reads the letters as options ("option -dn and -P are

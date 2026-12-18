@@ -15,6 +15,7 @@ build() {
 	# The OpenSSL sources need the same Solaris 9 fixes as the direct
 	# build (guest/sol9-prebuild.sh): no <atomic.h>, no <complex.h>,
 	# no strtoimax or isblank in libc.
+	bmake clean > /dev/null 2>&1
 	bmake patch > /var/tmp/$name-patch.log 2>&1 || { tail -30 /var/tmp/$name-patch.log; return 1; }
 	(cd `bmake show-var VARNAME=WRKSRC` && sh /var/tmp/pre-build.sh)
 	if ! bmake build > /var/tmp/$name-build.log 2>&1; then
