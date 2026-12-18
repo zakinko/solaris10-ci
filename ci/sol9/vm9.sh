@@ -26,8 +26,8 @@ vm_scp() {
 	# A copy through slirp has stalled for good once, for the whole
 	# job; give each try a limit and try again.
 	for try in 1 2 3; do
-		timeout ${SCP_MINUTES:-20}m scp -q -O -i "$VM_DIR/id_rsa" -P $VM_PORT $SSH9 \
-			-o BatchMode=yes -o ServerAliveInterval=60 "$1" root@127.0.0.1:"$2" && return 0
+		timeout ${SCP_MINUTES:-20}m scp -O -i "$VM_DIR/id_rsa" -P $VM_PORT $SSH9 \
+			-o BatchMode=yes "$1" root@127.0.0.1:"$2" && return 0
 		echo "scp of $1 failed or stalled (try $try)"
 	done
 	return 1
