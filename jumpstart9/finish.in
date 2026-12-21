@@ -1,0 +1,83 @@
+#!/bin/sh
+# JumpStart finish script; the new system is mounted on /a.
+
+# JumpStart from CD 1 leaves CD 2 for an interactive launcher on the
+# first boot.  CD 2 carries the linker and assembler (SUNWbtool) and
+# ssh, so add its packages here from the second CD-ROM drive instead.
+W=/a/var/tmp
+cat > $W/admin <<'ADM'
+mail=
+instance=overwrite
+partial=nocheck
+runlevel=nocheck
+idepend=nocheck
+rdepend=nocheck
+space=nocheck
+setuid=nocheck
+conflict=nocheck
+action=nocheck
+basedir=default
+ADM
+mkdir -p $W/cd2
+for d in /dev/dsk/c*t*d*s0 /dev/dsk/c*t*d*s2; do
+	mount -F hsfs -o ro $d $W/cd2 2>/dev/null || continue
+	[ -d $W/cd2/Solaris_9/Product/SUNWbtool ] && break
+	umount $W/cd2
+done
+if [ -d $W/cd2/Solaris_9/Product/SUNWbtool ]; then
+	n=0
+	for p in `ls $W/cd2/Solaris_9/Product`; do
+		[ -d /a/var/sadm/pkg/$p ] && continue
+		pkgadd -n -R /a -a $W/admin -d $W/cd2/Solaris_9/Product $p \
+			>> /a/var/sadm/system/logs/cd2.log 2>&1 && n=`expr $n + 1`
+	done
+	echo "added $n packages from CD 2"
+	umount $W/cd2
+else
+	echo "CD 2 not found"
+fi
+rmdir $W/cd2; rm -f $W/admin
+# The first boot would otherwise ask for CD 2: the installer hooks the
+# Web Start launcher in after this script has run, so remove the hook
+# from an rcS.d script on the first boot, before run level 2.
+cat > /a/etc/rcS.d/S01nolauncher <<'RC'
+#!/sbin/sh
+for f in /etc/rc2.d/* /etc/rc3.d/* /etc/rcS.d/*; do
+	case $f in */S01nolauncher) continue ;; esac
+	if grep -i -e launcher -e webstart $f >/dev/null 2>&1; then
+		echo "nolauncher: removing $f"; rm -f $f
+	fi
+done
+grep -i launcher /etc/inittab && echo "nolauncher: inittab has a launcher line"
+rm -f /etc/rcS.d/S01nolauncher
+RC
+chmod 744 /a/etc/rcS.d/S01nolauncher
+# kdmconfig asks about the window system on the first boot.
+grep -v kdmconfig /a/etc/.sysidconfig.apps > $W/apps && cp $W/apps /a/etc/.sysidconfig.apps
+rm -f $W/apps
+
+# Root logs in over ssh with the key the image build generated.
+mkdir -p /a/.ssh
+chmod 700 /a/.ssh
+cat > /a/.ssh/authorized_keys <<'KEY'
+@PUBKEY@
+KEY
+chmod 600 /a/.ssh/authorized_keys
+sed -e 's/^PermitRootLogin.*/PermitRootLogin yes/' \
+	/a/etc/ssh/sshd_config > /a/etc/ssh/sshd_config.new &&
+	mv /a/etc/ssh/sshd_config.new /a/etc/ssh/sshd_config
+
+# The installed system boots without the Configuration Assistant's
+# menus and talks to the first serial port, which CI logs.
+cat >> /a/boot/solaris/bootenv.rc <<'RC'
+setprop input-device 'ttya'
+setprop output-device 'ttya'
+setprop auto-boot? 'true'
+RC
+
+# No kdmconfig, power management or OpenWindows questions at first boot.
+touch /a/etc/.UNCONFIGURED.kdmconfig.done 2>/dev/null
+touch /a/noautoshutdown
+rm -f /a/etc/rc2.d/S99dtlogin
+
+echo "finish script done"
