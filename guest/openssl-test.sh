@@ -8,10 +8,13 @@
 #           targets set neither -pthread nor -D_REENTRANT, so errno is
 #           not per-thread)
 #        e  as d, without -lrt
+#        f  as e, with -pthread (Solaris 9: its libc's pthread functions
+#           are stubs, and the solaris gcc targets link no thread library)
 #   $2... passed to make test as TESTS (with V=1), e.g. -test_cmp_http
 #   to skip one or test_bio_dgram to run just that
 set -u
-PATH=/usr/xpg4/bin:/usr/pkg/gcc6/bin:/usr/pkg/bin:/usr/sfw/bin:/usr/ccs/bin:/usr/bin:/usr/sbin:/bin
+# /opt holds the Solaris 9 image's tools (perl 5.38, OpenCSW gcc 4.6).
+PATH=/opt/perl/bin:/opt/csw/gcc4/bin:/opt/csw/bin:/usr/xpg4/bin:/usr/pkg/gcc6/bin:/usr/pkg/bin:/usr/sfw/bin:/usr/ccs/bin:/usr/bin:/usr/sbin:/bin
 export PATH
 v=${1:?variant}
 shift
@@ -29,6 +32,7 @@ b) CPPFLAGS='-D_XOPEN_SOURCE=600 -D__EXTENSIONS__' LDFLAGS='' ;;
 c) CPPFLAGS='-D__EXTENSIONS__' LDFLAGS='-lrt' ;;
 d) CPPFLAGS='-D_REENTRANT' LDFLAGS='-lrt' ;;
 e) CPPFLAGS='-D_REENTRANT' LDFLAGS='' ;;
+f) CPPFLAGS='-D_REENTRANT' LDFLAGS='-pthread' ;;
 *) echo "unknown variant $v" >&2; exit 2 ;;
 esac
 # gcc 6 from pkgsrc comes first in PATH; gcc 3.4.3 cannot compile
@@ -36,6 +40,8 @@ esac
 # Like pkgsrc's do-configure, leave CC unset so the target's "gcc" is used.
 unset CC
 CFLAGS='-O2'
+# gcc 4 (OpenCSW's 4.6 on Solaris 9) defaults to gnu89; OpenSSL needs C99.
+case $(gcc -dumpversion) in 4.*) CFLAGS="$CFLAGS -std=gnu99" ;; esac
 export CPPFLAGS LDFLAGS CFLAGS
 
 uname -a
@@ -47,17 +53,22 @@ gmake --version | head -1
 rm -rf /var/tmp/ossl && mkdir -p /var/tmp/ossl && cd /var/tmp/ossl
 gzip -dc /var/tmp/openssl-*.tar.gz | gtar xf -
 cd openssl-*
+# A platform's source adjustments, if given (Solaris 9 needs some).
+if [ -f /var/tmp/pre-build.sh ]; then
+	echo "=== pre-build"
+	sh /var/tmp/pre-build.sh
+fi
 
 # security/openssl passes OPENSSL_HOST.SunOS-${MACHINE_ARCH}.
-case $(grep '^ABI' /usr/pkg/etc/mk.conf | awk '{print $NF}') in
+case $(grep '^ABI' /usr/pkg/etc/mk.conf 2>/dev/null | awk '{print $NF}') in
 64) target=solaris64-x86_64-gcc ;;
 *)  target=solaris-x86-gcc ;;
 esac
-grep '^ABI' /usr/pkg/etc/mk.conf
+grep '^ABI' /usr/pkg/etc/mk.conf 2>/dev/null
 echo "=== config -t"
 ./config -t 2>&1 | tail -5
 echo "=== Configure (variant $v: CPPFLAGS=$CPPFLAGS LDFLAGS=$LDFLAGS)"
-env PERL=/usr/pkg/bin/perl perl ./Configure --prefix=/var/tmp/ossl/inst \
+env PERL="$(command -v perl)" perl ./Configure --prefix=/var/tmp/ossl/inst \
 	--libdir=lib --openssldir=/var/tmp/ossl/inst/ssl shared \
 	no-devcryptoeng $target || exit 1
 grep -E '^(CPPFLAGS|LDFLAGS|EX_LIBS|LIB_CPPFLAGS|LIB_LDFLAGS|CNF_CPPFLAGS|CNF_EX_LIBS)=' Makefile
@@ -66,6 +77,10 @@ echo "=== build"
 if ! gmake -j2 depend all > ../build.log 2>&1; then
 	echo "BUILD FAILED"
 	grep -n -i -E 'undefined|error|referenced in' ../build.log | head -60
+	# Every failing file at once, not only the first.
+	MAKEFLAGS=k gmake -k all > ../build-k.log 2>&1
+	echo "--- all errors (gmake -k)"
+	grep -E 'error:|undefined|referenced in' ../build-k.log | sort | uniq -c | sort -rn | head -80
 	tail -40 ../build.log
 	exit 1
 fi
@@ -88,11 +103,13 @@ ulimit -c unlimited
 # The output goes to the job log as it comes, so that a run stopped by
 # the time limit still shows how far it got; a watchdog stops the
 # suite after ${TEST_MINUTES:-90} minutes so that the summary is printed.
-gmake test HARNESS_JOBS=4 ${tests:+TESTS="$tests" V=1} > ../test.log 2>&1 &
+case $tests in -*) v= ;; *) v=1 ;; esac
+gmake test HARNESS_JOBS=4 ${tests:+TESTS="$tests"} ${tests:+${v:+V=1}} > ../test.log 2>&1 &
 tpid=$!
-# Selected tests get 15 minutes, and a hang is looked at before the kill.
+# A hang is looked at before the kill.
 minutes=${TEST_MINUTES:-90}
-[ -z "$tests" ] || minutes=15
+# Selected tests get 15 minutes, unless all but some are selected.
+case $tests in ''|-*) ;; *) minutes=15 ;; esac
 ( sleep $((minutes * 60)); echo "WATCHDOG: stopping make test"; \
   [ ! -f /var/tmp/hang-diag.sh ] || sh /var/tmp/hang-diag.sh; \
   pkill -TERM -P $tpid; sleep 5; kill $tpid ) >> ../test.log 2>&1 &
@@ -104,7 +121,7 @@ rc=$?
 kill $wpid $tailpid 2>/dev/null
 sleep 1
 # tail -f can drop output; print the whole log for a selected run.
-[ -z "$tests" ] || { echo "=== test.log"; cat ../test.log; }
+case $tests in ''|-*) ;; *) echo "=== test.log"; cat ../test.log ;; esac
 echo "=== summary"
 grep -E '^(Files=|Result:)' ../test.log
 grep WATCHDOG ../test.log
