@@ -57,6 +57,8 @@ vm_wait_ssh 15 || exit 1
 ls -l fetch
 # A copy that broke off in an earlier run is still on a resumed disk.
 vm_ssh 'rm -f /var/tmp/csw.tar /var/tmp/csw.tar.gz /var/tmp/distfiles.tar; df -k / /var/tmp'
+# Files a stage takes in besides its script.
+[ ! -d guest/files-$stage ] || cp guest/files-$stage/* fetch/
 for f in fetch/*; do
 	[ ! -f "$f" ] || vm_scp "$f" "/var/tmp/${f#fetch/}" || exit 1
 done
@@ -118,7 +120,7 @@ wpid=$!
 wait $tpid
 kill $wpid 2>/dev/null
 grep -q '^stage done' out/$stage.log || rc=1
-for f in candidate-test.log candidate-pthread-test.log tree-test.log; do
+for f in candidate-test.log candidate-pthread-test.log tree-test.log fix-build.log fix-test.log fix-install.log; do
 	vm_ssh "[ -f /var/tmp/$f ] && cat /var/tmp/$f" > out/$f 2>/dev/null || rm -f out/$f
 done
 vm_shutdown

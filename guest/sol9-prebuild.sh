@@ -50,3 +50,19 @@ if ! gcc -O0 -o /var/tmp/ib /var/tmp/ib.c >/dev/null 2>&1 &&
 		mv $f.new $f && echo "patched $f"
 fi
 rm -f /var/tmp/ib /var/tmp/ib.c
+
+# Solaris 9 has neither PRI*PTR in <inttypes.h> nor PTRDIFF_MAX in
+# <stdint.h>; test/bioprinttest.c uses both.  uintptr_t is unsigned
+# int and ptrdiff_t is int on this ILP32 system.
+f=test/bioprinttest.c
+if [ -f $f ] && ! grep PRIoPTR /usr/include/sys/int_fmtio.h >/dev/null 2>&1 &&
+   ! grep 'no PRI.PTR' $f >/dev/null; then
+	{ echo '#include <inttypes.h>  /* no PRI*PTR on this system */'
+	  echo "#include <limits.h>"
+	  for c in d i o u x X; do echo "#ifndef PRI${c}PTR
+#define PRI${c}PTR \"$c\"
+#endif"; done; echo "#ifndef PTRDIFF_MAX
+#define PTRDIFF_MAX INT_MAX
+#define PTRDIFF_MIN INT_MIN
+#endif"; cat $f; } > $f.new && mv $f.new $f && echo "patched $f"
+fi
