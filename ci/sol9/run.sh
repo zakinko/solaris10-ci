@@ -7,6 +7,8 @@ chmod 600 vm9/id_rsa
 [ -f vm9/tools.qcow2 ] || { echo "no tools layer"; exit 1; }
 cp vm9/tools.qcow2 vm9/disk.qcow2
 mkdir -p fetch
+# A script may name what it needs on a "# fetch:" line.
+FETCH="${FETCH:-} $(sed -n "s/^# fetch: //p" "$1")"
 # Each URL may be followed by "#name" to name the file.
 for f in ${FETCH:-}; do
 	name=${f##*#}; url=${f%%#*}

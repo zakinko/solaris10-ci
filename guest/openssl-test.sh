@@ -10,6 +10,7 @@
 #        e  as d, without -lrt
 #        f  as e, with -pthread (Solaris 9: its libc's pthread functions
 #           are stubs, and the solaris gcc targets link no thread library)
+#        h  as e, no-shared
 #   $2... passed to make test as TESTS (with V=1), e.g. -test_cmp_http
 #   to skip one or test_bio_dgram to run just that
 set -u
@@ -17,6 +18,9 @@ set -u
 PATH=/opt/perl/bin:/opt/csw/gcc4/bin:/opt/csw/bin:/usr/xpg4/bin:/usr/pkg/gcc6/bin:/usr/pkg/bin:/usr/sfw/bin:/usr/ccs/bin:/usr/bin:/usr/sbin:/bin
 export PATH
 v=${1:?variant}
+# "e:base" builds variant e from /var/tmp/base.tar.gz instead.
+tarball='/var/tmp/openssl-*.tar.gz'
+case $v in *:base) v=${v%:base}; tarball=/var/tmp/base.tar.gz ;; esac
 shift
 # Words starting with "+" are options for post-build.sh, the rest TESTS.
 tests= opts=
@@ -26,6 +30,7 @@ for w in ${*-}; do
 	*) tests="${tests:+$tests }$w" ;;
 	esac
 done
+shared=shared
 case $v in
 a) CPPFLAGS='-D_XOPEN_SOURCE=600 -D__EXTENSIONS__' LDFLAGS='-lrt' ;;
 b) CPPFLAGS='-D_XOPEN_SOURCE=600 -D__EXTENSIONS__' LDFLAGS='' ;;
@@ -33,6 +38,7 @@ c) CPPFLAGS='-D__EXTENSIONS__' LDFLAGS='-lrt' ;;
 d) CPPFLAGS='-D_REENTRANT' LDFLAGS='-lrt' ;;
 e) CPPFLAGS='-D_REENTRANT' LDFLAGS='' ;;
 f) CPPFLAGS='-D_REENTRANT' LDFLAGS='-pthread' ;;
+h) CPPFLAGS='-D_REENTRANT' LDFLAGS='' shared=no-shared ;;
 *) echo "unknown variant $v" >&2; exit 2 ;;
 esac
 # gcc 6 from pkgsrc comes first in PATH; gcc 3.4.3 cannot compile
@@ -51,7 +57,7 @@ perl -v | sed -n 2p
 gmake --version | head -1
 
 rm -rf /var/tmp/ossl && mkdir -p /var/tmp/ossl && cd /var/tmp/ossl
-gzip -dc /var/tmp/openssl-*.tar.gz | gtar xf -
+gzip -dc $tarball | gtar xf -
 cd openssl-*
 # A platform's source adjustments, if given (Solaris 9 needs some).
 if [ -f /var/tmp/pre-build.sh ]; then
@@ -69,7 +75,7 @@ echo "=== config -t"
 ./config -t 2>&1 | tail -5
 echo "=== Configure (variant $v: CPPFLAGS=$CPPFLAGS LDFLAGS=$LDFLAGS)"
 env PERL="$(command -v perl)" perl ./Configure --prefix=/var/tmp/ossl/inst \
-	--libdir=lib --openssldir=/var/tmp/ossl/inst/ssl shared \
+	--libdir=lib --openssldir=/var/tmp/ossl/inst/ssl $shared \
 	no-devcryptoeng $target || exit 1
 grep -E '^(CPPFLAGS|LDFLAGS|EX_LIBS|LIB_CPPFLAGS|LIB_LDFLAGS|CNF_CPPFLAGS|CNF_EX_LIBS)=' Makefile
 
@@ -87,8 +93,16 @@ fi
 echo "build ok"
 grep -i -E 'warning.*(implicit|clock_gettime|nanosleep|sched_yield)' ../build.log | sort -u | head -20
 for f in libcrypto.so libssl.so apps/openssl; do
+	[ -f $f ] || continue
 	echo "--- ldd $f"; ldd $f
 	echo "--- NEEDED $f"; elfdump -d $f | grep NEEDED
+done
+
+# How the weak references came out, where there are any.
+for f in libcrypto.so apps/openssl; do
+	[ -f $f ] || continue
+	echo "--- $f: nanosleep and clock_gettime"
+	nm $f | grep -E '[|](nanosleep|clock_gettime)$'
 done
 
 # A diagnosis to run in the built tree before the tests, if given.
