@@ -72,6 +72,9 @@ jobs:
           SCRIPT: ${{ inputs.script }}
           ARG: ${{ matrix.arg }}
           FETCH: ${{ inputs.fetch }}
+          # Only the Studio jobs get it; the tarball is fetched each run and
+          # never cached or uploaded (it may not be redistributed).
+          STUDIO_URL: ${{ contains(inputs.script, 'studio') && secrets.STUDIO_URL || '' }}
         run: sh ci/run-in-guest.sh
       - name: Console log
         if: always()
