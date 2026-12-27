@@ -1,0 +1,74 @@
+name: vicep
+
+# Build two C functions and volinfo from OpenAFS on Solaris 10 and 9.
+# Nothing is saved: the Solaris 9 disk is made anew each time.
+
+on:
+  push:
+    branches: [openafs-vicep]
+
+concurrency:
+  group: vicep
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ['10', '9']
+    name: Solaris ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {repository: zakinko/netbsd-zfs, ref: vicep-solaris, path: nz}
+      - name: Install tools
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get -qq install -y --no-install-recommends qemu-system-x86 qemu-utils \
+            xorriso p7zip-full dosfstools mtools netpbm >/dev/null
+          sudo chmod 666 /dev/kvm
+          cd nz && sh afs-vicep/prep.sh > ../prep.log 2>&1 || { tail -20 ../prep.log; exit 1; }
+          mkdir -p ../fetch && tar --format=ustar -czf ../fetch/bundle.tar.gz afs-vicep
+      - uses: actions/cache/restore@v4
+        if: matrix.os == '10'
+        with:
+          path: |
+            vm/base.qcow2
+            vm/id_rsa
+            vm/id_rsa.pub
+          key: sol10-base-u11-v1
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@v4
+        if: matrix.os == '10'
+        with:
+          path: vm/disk.qcow2
+          key: sol10-pkgsrc-u11-v1
+          fail-on-cache-miss: true
+      - if: matrix.os == '10'
+        env: {SCRIPT: guest/vicep.sh, ARG: ''}
+        run: sh ci/run-in-guest.sh
+      - if: matrix.os == '9'
+        name: Install Solaris 9
+        env:
+          SOL9_MEDIA_URL: ${{ secrets.SOL9_MEDIA_URL }}
+        run: |
+          mkdir -p out
+          sh ci/fetch-media9.sh media9
+          sh ci/sol9/install.sh > out/inst.txt 2>&1 || { tail -40 out/inst.txt; exit 1; }
+          [ -f vm9/base.qcow2 ] || mv vm9/disk.qcow2 vm9/base.qcow2
+      - if: matrix.os == '9'
+        name: Add gcc
+        run: |
+          mv fetch keep
+          # No perl here; it takes an hour to build.
+          sed -i 's,^if \[ ! -x /opt/perl.*,echo tools done; exit 0\n&,' guest/sol9-tools.sh
+          sh ci/sol9/build-tools.sh > out/tools.txt 2>&1 || { tail -40 out/tools.txt; exit 1; }
+          rm -r fetch && mv keep fetch
+      - if: matrix.os == '9'
+        run: sh ci/sol9/run.sh guest/vicep.sh
