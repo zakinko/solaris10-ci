@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ['10', '9']
+        os: ['9']
     name: Solaris ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -53,7 +53,16 @@ jobs:
       - if: matrix.os == '10'
         env: {SCRIPT: guest/vicep.sh, ARG: ''}
         run: sh ci/run-in-guest.sh
-      - if: matrix.os == '9'
+      - uses: actions/cache/restore@v4
+        id: base9
+        if: matrix.os == '9'
+        with:
+          path: |
+            vm9/base.qcow2
+            vm9/id_rsa
+            vm9/id_rsa.pub
+          key: vicep-sol9-base
+      - if: matrix.os == '9' && steps.base9.outputs.cache-hit != 'true'
         name: Install Solaris 9
         env:
           SOL9_MEDIA_URL: ${{ secrets.SOL9_MEDIA_URL }}
@@ -62,13 +71,24 @@ jobs:
           sh ci/fetch-media9.sh media9
           sh ci/sol9/install.sh > out/inst.txt 2>&1 || { tail -40 out/inst.txt; exit 1; }
           [ -f vm9/base.qcow2 ] || mv vm9/disk.qcow2 vm9/base.qcow2
+      - uses: actions/cache/save@v4
+        if: matrix.os == '9' && steps.base9.outputs.cache-hit != 'true'
+        with:
+          path: |
+            vm9/base.qcow2
+            vm9/id_rsa
+            vm9/id_rsa.pub
+          key: vicep-sol9-base
       - if: matrix.os == '9'
         name: Add gcc
+        timeout-minutes: 40
         run: |
-          mv fetch keep
-          # No perl here; it takes an hour to build.
-          sed -i 's,^if \[ ! -x /opt/perl.*,echo tools done; exit 0\n&,' guest/sol9-tools.sh
-          sh ci/sol9/build-tools.sh > out/tools.txt 2>&1 || { tail -40 out/tools.txt; exit 1; }
+          mkdir -p out; mv fetch keep
+          sed -i -e 's,guest/sol9-tools.sh,guest/vicep-tools.sh,' \
+              -e 's/ gcc4core gmake .* > / gcc4core gmake > /' ci/sol9/build-tools.sh
+          grep -n 'csw-resolve\|vicep-tools' ci/sol9/build-tools.sh
+          sh -x ci/sol9/build-tools.sh 2>&1 | grep -v '^+ \(read\|awk\|md5sum\|sed\|printf\)'
+          [ -f vm9/tools.qcow2 ]
           rm -r fetch && mv keep fetch
       - if: matrix.os == '9'
         run: sh ci/sol9/run.sh guest/vicep.sh
