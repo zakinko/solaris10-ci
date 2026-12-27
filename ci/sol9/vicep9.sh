@@ -19,12 +19,33 @@ cp vm9/base.qcow2 vm9/disk.qcow2
 VM_LOG=$PWD/out/console.log
 vm_qemu -snapshot -drive file=$PWD/cd.iso,if=ide,index=2,media=cdrom,readonly=on
 vm_wait_ssh 15
-# Sun_SSH 1.0 does not answer keepalives: no ServerAliveInterval.
-S9="ssh -n -i vm9/id_rsa -p $VM_PORT $SSH9 -o BatchMode=yes root@127.0.0.1"
-timeout 3m $S9 'set -x; uname -a; (/etc/init.d/volmgt stop) </dev/null >/dev/null 2>&1; devfsadm; mkdir -p /mnt/cd; ls /dev/dsk | grep t0d0' || echo "rc $?"
-timeout 3m $S9 'for d in `ls /dev/dsk/c*t0d0s2 /dev/dsk/c*t0d0p0`; do mount -F hsfs -o ro $d /mnt/cd && echo CD is $d && break; done; ls -l /mnt/cd' || echo "rc $?"
-rc=0
-timeout 70m $S9 '/usr/xpg4/bin/sh /mnt/cd/job.sh' || rc=$?
+# Sun_SSH 1.0 does not answer keepalives, so no ServerAliveInterval.  A
+# connection may stall in the key exchange; offer little, to keep the
+# packets small, run everything in one command, and connect again if it
+# has not started within a minute.
+cat > remote.txt <<'R'
+echo STARTED; /etc/init.d/volmgt stop </dev/null >/dev/null 2>&1; devfsadm; mkdir -p /mnt/cd; for d in /dev/dsk/c*t0d0s2 /dev/dsk/c*t0d0p0; do mount -F hsfs -o ro $d /mnt/cd && echo CD is $d && break; done; exec /usr/xpg4/bin/sh /mnt/cd/job.sh
+R
+rc=1
+for try in 1 2 3 4 5 6 7 8 9 10; do
+	timeout 75m ssh -n -i vm9/id_rsa -p $VM_PORT -o BatchMode=yes \
+	    -o Ciphers=aes128-cbc,3des-cbc -o MACs=hmac-sha1 \
+	    -o KexAlgorithms=diffie-hellman-group1-sha1 \
+	    -o HostKeyAlgorithms=ssh-rsa -o PubkeyAcceptedAlgorithms=ssh-rsa \
+	    -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+	    root@127.0.0.1 "/usr/xpg4/bin/sh -c '$(cat remote.txt)'" > job.log 2>&1 &
+	p=$!
+	n=0
+	until grep -q STARTED job.log || [ $n -ge 60 ]; do sleep 1; n=$((n + 1)); done
+	if grep -q STARTED job.log; then
+		echo "started on try $try"
+		tail -f job.log & t=$!
+		rc=0; wait $p || rc=$?
+		sleep 1; kill $t
+		break
+	fi
+	cat job.log; kill $p || true
+done
 tail -5 $VM_LOG
 kill $vm_qpid
 exit $rc
