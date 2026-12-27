@@ -80,15 +80,6 @@ jobs:
             vm9/id_rsa.pub
           key: vicep-sol9-base
       - if: matrix.os == '9'
-        name: Add gcc
-        timeout-minutes: 40
-        run: |
-          mkdir -p out; mv fetch keep
-          sed -i -e 's,guest/sol9-tools.sh,guest/vicep-tools.sh,' \
-              -e 's/ gcc4core gmake .* > / gcc4core gmake > /' ci/sol9/build-tools.sh
-          grep -n 'csw-resolve\|vicep-tools' ci/sol9/build-tools.sh
-          sh -x ci/sol9/build-tools.sh 2>&1 | grep -v '^+ \(read\|awk\|md5sum\|sed\|printf\)'
-          [ -f vm9/tools.qcow2 ]
-          rm -r fetch && mv keep fetch
-      - if: matrix.os == '9'
-        run: sh ci/sol9/run.sh guest/vicep.sh
+        name: Test on Solaris 9
+        timeout-minutes: 90
+        run: sh ci/sol9/vicep9.sh
